@@ -897,7 +897,7 @@ function parseMmp(buf){
     if(c.type!=='TRKL')continue;
     for(const ti of chunks(d,c.a,c.b)){
       if(ti.type!=='TRKI')continue;
-      const tr={path:'',tempo:[],ly:[],cues:[],beat_us:0};
+      const tr={path:'',tempo:[],ly:[],cues:[],beat_us:0,segRaw:[]};
       for(const x of chunks(d,ti.a,ti.b)){
         if(x.t==='TRKH')tr.flags=d[x.a+38];
         else if(x.t==='TRKF')tr.path=utf16(d,x.a,x.b-x.a).replace(/\0+$/,'');
@@ -906,6 +906,7 @@ function parseMmp(buf){
         else if(x.type==='TKTM'||x.type==='TKLY'){
           for(const m of chunks(d,x.a,x.b)){
             if(m.t==='TKTH')tr.beat_us=i64(d,m.a);
+            else if(m.t==='TRKS'){if(m.b-m.a===32&&u32u(d,m.a+4)===1)tr.segRaw.push({t0:i64(d,m.a+8)/1e6,t1:i64(d,m.a+16)/1e6,s0:i64(d,m.a+24)/1e6});}
             else if(m.t==='TRKM'&&x.type==='TKLY'){
               const f=u32u(d,m.a+4),t=i64(d,m.a+8)/1e6,v=f32(d,m.a+20);
               if(f===0x04000000){ // etichetta di testo
@@ -915,6 +916,8 @@ function parseMmp(buf){
           }
         }
       }
+      // Song Slicer: il primo record è l'intero file sorgente, gli altri sono i pezzi (tempo del brano modificato -> sorgente)
+      tr.segs=tr.segRaw.length>1?tr.segRaw.slice(1).filter(s=>s.t1>s.t0).sort((a,b)=>a.t0-b.t0):[];
       tr.file=tr.path.split(/[\\/]/).pop();
       tr.title=tr.file.replace(/\.[^.]+$/,'');
       tr.bpmOrig=tr.beat_us?240e6/tr.beat_us:0;
@@ -1265,10 +1268,11 @@ async function openLesson(name,mmpBlob,getFile,useMeta){
   for(const t of tl.tracks){
     const el=$('ld'+t.i);el.classList.add('cur');
     const key=t.file.toLowerCase();let meta=useMeta?await dbGet('meta',key).catch(()=>null):null;
-    if(meta&&meta.size===t.fileObj.size&&meta.v===2){t.dur=meta.dur;t.peaks=meta.peaks;}
+    const sig=segSig(t.tr.segs);
+    if(meta&&meta.size===t.fileObj.size&&meta.v===3&&meta.sig===sig){t.dur=meta.dur;t.peaks=meta.peaks;}
     else{
-      const buf=await decode(t.fileObj);t.dur=buf.duration;t.peaks=peaksOf(buf);
-      if(useMeta)dbPut('meta',key,{size:t.fileObj.size,dur:t.dur,peaks:t.peaks,v:2}).catch(()=>{});
+      const buf=await trackBuf(t);t.dur=buf.duration;t.peaks=peaksOf(buf);
+      if(useMeta)dbPut('meta',key,{size:t.fileObj.size,dur:t.dur,peaks:t.peaks,v:3,sig}).catch(()=>{});
     }
     el.classList.remove('cur');el.classList.add('ok');
     $('prog').style.width=((t.i+1)/tl.tracks.length*100)+'%';
@@ -1295,6 +1299,33 @@ function showLibrary(){
 }
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function decode(file){const ab=await file.arrayBuffer();return await ctx.decodeAudioData(ab);}
+// Applica i tagli dello Song Slicer: il tempo del brano nel file .mmp è quello del brano modificato
+function segSig(segs){return segs&&segs.length?segs.map(s=>[s.t0,s.t1,s.s0].map(x=>Math.round(x*1000)).join(',')).join(';'):'';}
+function applyEdit(buf,segs){
+  if(!segs||!segs.length)return buf;
+  const sr=buf.sampleRate,ch=buf.numberOfChannels;
+  let end=0;for(const s of segs)end=Math.max(end,s.t1);
+  const len=Math.max(1,Math.round(end*sr));
+  const out=new AudioBuffer({length:len,numberOfChannels:ch,sampleRate:sr});
+  const FADE=Math.round(sr*0.002);
+  const contig=(a,b)=>Math.abs(b.t0-a.t1)<1e-3&&Math.abs(b.s0-(a.s0+(a.t1-a.t0)))<1e-3;
+  for(let c=0;c<ch;c++){
+    const src=buf.getChannelData(c),dst=out.getChannelData(c);
+    for(const s of segs){
+      const T0=Math.max(0,s.t0),S0=s.s0+(T0-s.t0);
+      const i0=Math.round(T0*sr),j0=Math.round(S0*sr);
+      const n=Math.max(0,Math.min(Math.round((s.t1-T0)*sr),len-i0,src.length-j0));
+      if(j0<0||n<=0)continue;
+      dst.set(src.subarray(j0,j0+n),i0);
+      const hasPrev=segs.some(p=>p!==s&&contig(p,s)),hasNext=segs.some(p=>p!==s&&contig(s,p));
+      const f=Math.min(FADE,n>>1);
+      if(!hasPrev)for(let k=0;k<f;k++)dst[i0+k]*=k/f;
+      if(!hasNext)for(let k=0;k<f;k++)dst[i0+n-1-k]*=k/f;
+    }
+  }
+  return out;
+}
+async function trackBuf(t){return applyEdit(await decode(t.fileObj),t.tr.segs);}
 const PPS=100;
 function peaksOf(buf){ // 100 punti al secondo: [picco, RMS] per ciascuno, 0..255
   const sr=buf.sampleRate,step=Math.max(1,Math.floor(sr/PPS)),n=Math.ceil(buf.length/step);
@@ -1364,7 +1395,7 @@ async function seek(G,autoplay){
 }
 async function getRenderer(t,G){
   let r=S.R.get(t.i);if(r)return r;
-  const buf=await decode(t.fileObj);
+  const buf=await trackBuf(t);
   const tau=Math.max(t.startTau,t.Gs>G?t.startTau:S.tl.tauOf(t,G)-1.5);
   r=new Engine.TrackRenderer(S.tl,t,buf,ctx.sampleRate,tau);S.R.set(t.i,r);return r;
 }
@@ -1597,7 +1628,7 @@ if('mediaSession' in navigator){
 setInterval(()=>{if(S.ready&&ctx){updateUI();}},100);
 setInterval(pump,400);
 document.addEventListener('visibilitychange',()=>{if(S.playing&&S.wake===null&&document.visibilityState==='visible'&&'wakeLock' in navigator)navigator.wakeLock.request('screen').then(w=>S.wake=w).catch(()=>{});});
-showLibrary();window.__S=S;window.__open=loadFromLibrary;window.__import=importFiles;window.__seek=seek;window.__play=play;window.__dbg={ctx:()=>ctx,decode:(f)=>decode(f),getRenderer};
+showLibrary();window.__S=S;window.__open=loadFromLibrary;window.__import=importFiles;window.__seek=seek;window.__play=play;window.__dbg={ctx:()=>ctx,decode:(f)=>decode(f),trackBuf,getRenderer};
 })();
 </script>
 <script>if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
