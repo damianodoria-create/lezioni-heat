@@ -22,6 +22,7 @@ button:active{background:#2a3550}
 .time{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}.time small{font-size:13px;color:#8f9bb0;font-weight:400}
 #labCard{background:#141a26;border:1px solid #232d42;border-radius:16px;padding:8px 14px;text-align:center}
 #curLab{font-size:clamp(30px,10vw,52px);font-weight:800;line-height:1.05;word-break:break-word}
+#curIn{font-size:22px;font-weight:700;color:#cfd6e4;font-variant-numeric:tabular-nums}
 #nextRow{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:17px;margin-top:2px}
 #nextRow b{font-weight:700}#nextIn{color:#9aa4b8;font-variant-numeric:tabular-nums}
 #trk{display:flex;justify-content:space-between;gap:8px;font-size:14px}
@@ -59,9 +60,9 @@ canvas{display:block;width:100%;border-radius:10px;touch-action:pan-y}
   <div id="openView"><div id="loadStatus"></div><div id="progWrap"><div id="prog"></div></div><div id="loadMsg" style="margin:6px 0 0;color:#cfd6e4"></div><button id="backLib" class="big" style="display:none">‹ Libreria</button></div>
 </div>
 <div id="player">
-  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><div id="bpm"></div></div>
+  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><button id="leadBtn" style="padding:4px 10px;font-size:12px"></button><div id="bpm"></div></div>
   <div class="row"><div class="time" id="tElapsed">0:00</div><div class="time"><small id="tRemain">-0:00</small></div></div>
-  <div id="labCard"><div id="curLab">—</div><div id="nextRow"><span>Poi: <b id="nextLab"></b></span><span id="nextIn"></span></div></div>
+  <div id="labCard"><div id="curLab">—</div><div id="curIn"></div><div id="nextRow"><span>Poi: <b id="nextLab"></b></span><span id="nextIn"></span></div></div>
   <div id="trk"><div id="trkName"></div><div id="trkNext"></div></div>
   <div id="tlWrap"><canvas id="tl"></canvas><button id="goHere">Salta qui</button><button id="cancelPan">✕</button></div>
   <canvas id="mini"></canvas>
@@ -925,68 +926,86 @@ function parseMmp(buf){
   return tracks;
 }
 // ------------------------------------------------------------------ timeline
-// Ogni brano ha una propria curva di tempo (BPM in funzione del tempo locale, interpolata linearmente
-// tra i punti); i brani sono allineati facendo coincidere il punto di mix del brano uscente con
-// il punto di ingresso del successivo.
+// Curva di tempo globale (BPM in funzione del tempo di uscita G). I brani "seguono il tempo precedente"
+// (nessuna ancora propria) la seguono tutti; un brano con ancora propria (Simple Crossfade) riparte da
+// un tempo suo, mentre il brano uscente prosegue al proprio tempo senza cambiare.
+// Due nodi di tempo nello stesso istante = rampa che parte lì, dal primo al secondo valore, lunga N battute
+// (N = numero del Beatmix della transizione, 16 se non indicato).
 function buildTimeline(tracks){
   const T=tracks.map((t,i)=>{
     const ly=t.ly,find=f=>ly.find(m=>m.f===f);
-    const entry=(find(1)||{t:0}).t;
-    const mixm=find(2);
+    const entry=(find(1)||{t:0}).t,mixm=find(2);
     const anchor=ly.find(m=>m.f===0x02000000);
-    const nodes=ly.filter(m=>m.f===0x01000000).map(m=>({t:m.t,v:m.v}));
+    const nodes=ly.filter(m=>m.f===0x01000000).map((m,k)=>({t:m.t,v:m.v,k})).sort((a,b)=>a.t-b.t||a.k-b.k);
     const vol=ly.map((m,k)=>({m,k})).filter(o=>o.m.f&VOL_FLAGS).sort((a,b)=>a.m.t-b.m.t||a.k-b.k).map(o=>({t:o.m.t,db:o.m.v}));
+    const mm=/(\d+)/.exec(t.trso||'');
     return {i,tr:t,title:t.title,file:t.file,bo:t.bpmOrig,entry,mix:mixm?mixm.t:null,anchor,nodes,vol,
-            cues:t.cues.slice().sort((a,b)=>a.t-b.t),trsi:t.trsi||'',trso:t.trso||''};
+      bars:(mm&&/beatmix/i.test(t.trso))?+mm[1]:16,
+      cues:t.cues.slice().sort((a,b)=>a.t-b.t),trsi:t.trsi||'',trso:t.trso||''};
   });
-  let prevEnd=null;
-  for(const t of T){
-    const pts=t.nodes.map(n=>({t:n.t,v:n.v}));
-    if(t.anchor)pts.push({t:t.entry,v:t.anchor.v});
-    pts.sort((a,b)=>a.t-b.t);
-    if(!t.anchor){ // segue il tempo precedente finché non arriva il primo nodo
-      const v0=prevEnd!==null?prevEnd:(pts.length?pts[0].v:t.bo);
-      if(!pts.length||pts[0].t>t.entry)pts.unshift({t:t.entry,v:v0});
-    }
-    if(!pts.length)pts.push({t:t.entry,v:t.bo});
-    t.pts=pts;
-    t.mixTau=t.mix!==null?t.mix:(t.nodes.length?t.nodes[t.nodes.length-1].t:null);
-    t.bpmOf=function(tau){
-      const p=this.pts;if(tau<=p[0].t)return p[0].v;
-      for(let k=1;k<p.length;k++){if(tau<=p[k].t){const a=p[k-1],b=p[k];return b.t===a.t?b.v:a.v+(b.v-a.v)*(tau-a.t)/(b.t-a.t);}}
-      return p[p.length-1].v;
-    };
-    // D(tau)= secondi di uscita trascorsi tra l'ingresso e tau (>=0 se tau>=entry)
-    t.segInt=function(a,b){ // integrale bo/bpm ds tra a e b (a<=b), bpm lineare a tratti
-      const p=this.pts,bo=this.bo;let acc=0;
-      const cuts=[a];for(const q of p)if(q.t>a&&q.t<b)cuts.push(q.t);cuts.push(b);
-      for(let k=1;k<cuts.length;k++){
-        const x0=cuts[k-1],x1=cuts[k];if(x1<=x0)continue;
-        const v0=this.bpmOf(x0+1e-9),v1=this.bpmOf(x1-1e-9);
-        acc+= Math.abs(v1-v0)<1e-9 ? bo*(x1-x0)/v0 : bo*(x1-x0)/(v1-v0)*Math.log(v1/v0);
+  const curve=[];
+  const cAt=G=>{
+    if(!curve.length)return 100;
+    if(G<=curve[0].G)return curve[0].v;
+    for(let k=1;k<curve.length;k++){const a=curve[k-1],b=curve[k];
+      if(G<=b.G)return b.G===a.G?b.v:a.v+(b.v-a.v)*(G-a.G)/(b.G-a.G);}
+    return curve[curve.length-1].v;};
+  const cInt=(a,b)=>{ // integrale di cAt tra a<=b
+    if(b<=a)return 0;const pts=[a];for(const p of curve)if(p.G>a&&p.G<b)pts.push(p.G);pts.push(b);
+    let s=0;for(let k=1;k<pts.length;k++){const x0=pts[k-1],x1=pts[k],m=(x0+x1)/2;s+=cAt(m)*(x1-x0);}return s;};
+  // (cAt è lineare a tratti: il valore al punto medio dà l'integrale esatto di ogni pezzo)
+  for(let i=0;i<T.length;i++){
+    const t=T[i];
+    t.Ge=i===0?0:T[i-1].mixG;
+    t.anchored=!!t.anchor;t.pre=t.anchor?t.anchor.v:null;
+    const nodes=t.nodes;
+    if(i===0){curve.push({G:t.Ge,v:t.anchor?t.anchor.v:(nodes.length?nodes[0].v:t.bo)});}
+    else if(t.anchor){curve.push({G:t.Ge,v:cAt(t.Ge)});curve.push({G:t.Ge+1e-6,v:t.anchor.v});}
+    else curve.push({G:t.Ge,v:cAt(t.Ge)});
+    // integrale proprio (prima del taglio) per ricavare tau(G) durante la costruzione
+    const tauAtCurve=G=>t.entry+(G>=t.Ge?cInt(t.Ge,G):-cInt(G,t.Ge))/t.bo;
+    let lastTau=t.entry,lastNodeT=null;
+    for(const n of nodes){
+      const L=curve[curve.length-1];
+      if(lastNodeT!==null&&Math.abs(n.t-lastNodeT)<1e-6){ // coppia nello stesso istante: rampa di N battute
+        const avg=(L.v+n.v)/2,R=t.bars*240/avg;
+        curve.push({G:L.G+R,v:n.v});
+      }else{
+        const tauL=tauAtCurve(L.G),dtau=n.t-tauL;
+        if(dtau>1e-6){const Tout=dtau*t.bo*2/(L.v+n.v);curve.push({G:L.G+Tout,v:n.v});}
+        else curve.push({G:L.G,v:n.v});
       }
-      return acc;
-    };
-    t.D=function(tau){return tau>=this.entry?this.segInt(this.entry,tau):-this.segInt(tau,this.entry);};
-    t.Gat=function(tau){return this.Ge+this.D(tau);};
-    t.tauAt=function(G){ // inversione per bisezione
-      const target=G-this.Ge;let lo=this.entry-3600,hi=this.entry+7200;
-      for(let it=0;it<70;it++){const mid=(lo+hi)/2;if(this.D(mid)<target)lo=mid;else hi=mid;}
-      return (lo+hi)/2;
-    };
-    t.Ge=0;
-    prevEnd=t.mixTau!==null?t.bpmOf(t.mixTau):t.bpmOf(t.entry);
+      lastNodeT=n.t;
+    }
+    curve.sort((a,b)=>a.G-b.G);
+    t.mixTau=t.mix!==null?t.mix:(nodes.length?nodes[nodes.length-1].t:null);
+    // G del punto di mix
+    const target=t.bo*((t.mixTau!==null?t.mixTau:t.entry)-t.entry);
+    let lo=t.Ge-3600,hi=t.Ge+7200;
+    const fI=G=>G>=t.Ge?cInt(t.Ge,G):-cInt(G,t.Ge);
+    for(let it=0;it<70;it++){const mid=(lo+hi)/2;if(fI(mid)<target)lo=mid;else hi=mid;}
+    t.mixG=(lo+hi)/2;
   }
-  // posizionamento: ingresso del successivo = mix del precedente
-  T[0].Ge=0;
-  for(let i=1;i<T.length;i++){
-    const p=T[i-1];T[i].Ge=p.mixTau!==null?p.Gat(p.mixTau):p.Gat(p.entry);
-  }
-  const out={tracks:T};
-  out.Gof=(t,tau)=>t.Gat(tau);
-  out.tauOf=(t,G)=>t.tauAt(G);
-  // tempo mostrato: quello del brano "in primo piano" (l'ultimo entrato)
-  out.bpmAt=G=>{let k=0;for(const t of T){if(t.Ge<=G+0.01)k=t.i;}const t=T[k];return t.bpmOf(t.tauAt(G));};
+  // funzioni per brano (con taglio del brano uscente se il successivo ha ancora propria)
+  T.forEach((t,i)=>{
+    const nx=T[i+1];
+    t.cutG=nx&&nx.anchored?nx.Ge:Infinity;t.cutV=nx&&nx.anchored?cAt(nx.Ge):0;
+    t.bpmG=G=>G>=t.cutG?t.cutV:(G<t.Ge&&t.pre!==null?t.pre:cAt(G));
+    t.integ=(a,b)=>{ // integrale di bpmG su [a,b], a<=b
+      if(b<=a)return 0;let s=0;
+      if(t.pre!==null&&a<t.Ge){const e=Math.min(b,t.Ge);s+=t.pre*(e-a);a=e;}
+      if(b>a&&a<t.cutG){const e=Math.min(b,t.cutG);s+=cInt(a,e);a=e;}
+      if(b>a)s+=t.cutV*(b-a);
+      return s;};
+    t.I=G=>G>=t.Ge?t.integ(t.Ge,G):-t.integ(G,t.Ge);
+    t.tauAt=G=>t.entry+t.I(G)/t.bo;
+    t.Gat=tau=>{const target=t.bo*(tau-t.entry);let lo=t.Ge-3600,hi=t.Ge+7200;
+      for(let it=0;it<70;it++){const mid=(lo+hi)/2;if(t.I(mid)<target)lo=mid;else hi=mid;}return (lo+hi)/2;};
+    t.bpmOf=tau=>t.bpmG(t.Gat(tau));
+  });
+  const out={tracks:T,curve};
+  out.Gof=(t,tau)=>t.Gat(tau);out.tauOf=(t,G)=>t.tauAt(G);
+  out.bpmAt=G=>{let k=0;for(const t of T){if(t.Ge<=G+0.01)k=t.i;}return T[k].bpmG(G);};
   return out;
 }
 const api={parseMmp,buildTimeline,chunks};
@@ -1028,7 +1047,7 @@ class TrackRenderer{
     const i0=Math.floor(this.tau*sr);
     if(i0>=this.n||this.tau>=this.endTau){this.done=true;return;}
     const m=Math.min(B,this.n-i0);
-    const rate=t.bpmOf(this.tau+0.5*m/sr)/t.bo;
+    const r0=t.bpmG(this.G)/t.bo,Gm=this.G+0.5*(m/sr)/r0,rate=t.bpmG(Gm)/t.bo;
     this.st.tempo=rate;
     const I=this.inter;
     for(let k=0;k<m;k++){I[2*k]=this.L[i0+k];I[2*k+1]=this.R[i0+k];}
@@ -1041,7 +1060,7 @@ class TrackRenderer{
   }
   tauAtG(G){ // inversione monotona
     const mg=this.mapG,mt=this.mapT;
-    if(G<=mg[0])return mt[0]-(mg[0]-G)*(this.t.bpmOf(mt[0])/this.t.bo);
+    if(G<=mg[0])return mt[0]-(mg[0]-G)*(this.t.bpmG(G)/this.t.bo);
     while(this.mp<mg.length-2&&mg[this.mp+1]<G)this.mp++;
     if(this.mp>mg.length-2)this.mp=mg.length-2;
     if(mg.length<2)return mt[0];
@@ -1093,7 +1112,7 @@ root.Engine={TrackRenderer,dbAt,amp};
 const $=id=>document.getElementById(id);
 const fmt=(s,dec)=>{const neg=s<0;s=Math.abs(s);const m=Math.floor(s/60),r=s-m*60;return (neg?'-':'')+m+':'+(dec?r.toFixed(1).padStart(4,'0'):String(Math.floor(r)).padStart(2,'0'));};
 const LOOK=40, SEG=8;
-let ctx=null,master=null,audioEl=null,mediaDest=null;
+let ctx=null,master=null,audioEl=null;
 const S={tl:null,tracks:[],files:new Map(),mmpName:'',labels:[],Lofs:0,Lend:0,playing:false,
   Gbase:0,cbase:0,srcs:new Set(),R:new Map(),busy:false,viewSpan:240,viewCenter:null,pan:false,wake:null,ready:false,gen:0};
 // ---------------------------------------------------------------- caricamento
@@ -1315,11 +1334,18 @@ function ensureCtx(){
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
   master=ctx.createGain();master.gain.value=0.85;
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-3;comp.knee.value=0;comp.ratio.value=20;comp.attack.value=0.003;comp.release.value=0.1;
-  master.connect(comp);
-  mediaDest=ctx.createMediaStreamDestination();comp.connect(mediaDest);
-  audioEl=$('out');audioEl.srcObject=mediaDest.stream;
+  master.connect(comp);comp.connect(ctx.destination);
+  audioEl=$('out');audioEl.src=silentUrl();audioEl.loop=true;
 }
-const Gnow=()=>S.Gbase+(ctx.currentTime-S.cbase);
+function silentUrl(){const n=8000,b=new ArrayBuffer(44+n),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  new Uint8Array(b,44).fill(128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
+// tempo effettivamente udito: orologio audio meno la latenza di uscita del dispositivo
+function Gnow(){let ct=ctx.currentTime;try{ct-=(ctx.outputLatency||0);if(!ctx.outputLatency)ct-=(ctx.baseLatency||0);}catch(e){}
+  return S.Gbase+Math.max(0,ct-S.cbase);}
+const LEADS=[0,5,10,15,20,30];
+S.lead=(()=>{try{const v=+localStorage.getItem('heatLead');return LEADS.includes(v)?v:15;}catch(e){return 15;}})();
+function dispLabelIdx(G){let k=-1;for(let i=0;i<S.labels.length;i++){if(S.labels[i].G-S.lead<=G+0.05)k=i;else break;}return k;}
 function stopSources(){for(const s of S.srcs){try{s.onended=null;s.stop();}catch(e){}}S.srcs.clear();}
 async function seek(G,autoplay){
   const my=++S.gen;
@@ -1413,8 +1439,10 @@ function updateUI(){
   if(!S.ready)return;
   const G=ctx&&S.tl?Gnow():S.Lofs;const L=G-S.Lofs,Ltot=S.Lend-S.Lofs;
   $('tElapsed').textContent=fmt(Math.max(0,L));$('tRemain').textContent='-'+fmt(Math.max(0,Ltot-L));
-  const li=curLabelIdx(G);const cur=S.labels[li],nxt=S.labels[li+1];
+  const li=dispLabelIdx(G);const cur=S.labels[li],nxt=S.labels[li+1];
   $('curLab').textContent=cur?cleanLabel(cur.text):'—';$('curLab').style.color=cur?cur.col:'#fff';
+  $('curIn').textContent=cur?(cur.G-G>0.5?'tra '+fmt(cur.G-G):'ora'):'';
+  $('leadBtn').textContent='Anticipo '+S.lead+' s';
   $('nextLab').textContent=nxt?cleanLabel(nxt.text):'fine';
   $('nextIn').textContent=nxt?'tra '+fmt(Math.max(0,nxt.G-G)):'';
   $('nextLab').style.color=nxt?nxt.col:'#889';
@@ -1432,8 +1460,8 @@ function highlight(id,k){const ul=$(id);for(const li of ul.children)li.classList
 // ---- timeline
 const cv=$('tl'),cx=cv.getContext('2d'),mv=$('mini'),mx=mv.getContext('2d');
 function sizeCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);}return d;}
-function invTau(t,G){const a=t.inv;if(G<=a[0][0])return a[0][1]-(a[0][0]-G)*(t.bpmOf(a[0][1])/t.bo);
-  let lo=0,hi=a.length-1;if(G>=a[hi][0])return a[hi][1]+(G-a[hi][0])*(t.bpmOf(a[hi][1])/t.bo);
+function invTau(t,G){const a=t.inv;if(G<=a[0][0])return a[0][1]-(a[0][0]-G)*(t.bpmG(G)/t.bo);
+  let lo=0,hi=a.length-1;if(G>=a[hi][0])return a[hi][1]+(G-a[hi][0])*(t.bpmG(G)/t.bo);
   while(hi-lo>1){const m=(lo+hi)>>1;if(a[m][0]<=G)lo=m;else hi=m;}
   const u=(G-a[lo][0])/(a[hi][0]-a[lo][0]);return a[lo][1]+(a[hi][1]-a[lo][1])*u;}
 function drawTimeline(){
@@ -1507,6 +1535,7 @@ $('goHere').onclick=()=>{const G=S.viewCenter;endPan();seek(G);};
 $('cancelPan').onclick=endPan;
 $('zoomIn').onclick=()=>{S.viewSpan=Math.max(40,S.viewSpan/1.6);updateUI();};
 $('zoomOut').onclick=()=>{S.viewSpan=Math.min(1200,S.viewSpan*1.6);updateUI();};
+$('leadBtn').onclick=()=>{S.lead=LEADS[(LEADS.indexOf(S.lead)+1)%LEADS.length];try{localStorage.setItem('heatLead',S.lead);}catch(e){}lastLab=-2;updateUI();};
 $('playBtn').onclick=()=>{S.playing?pause():play();};
 function labelJump(dir){
   const G=Gnow();let li=curLabelIdx(G);
