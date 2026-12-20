@@ -21,10 +21,8 @@ button:active{background:#2a3550}
 #lessonTitle{font-weight:700;font-size:14px;color:#9aa4b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .time{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}.time small{font-size:13px;color:#8f9bb0;font-weight:400}
 #labCard{background:#141a26;border:1px solid #232d42;border-radius:16px;padding:8px 14px;text-align:center}
-#curLab{font-size:clamp(30px,10vw,52px);font-weight:800;line-height:1.05;word-break:break-word}
-#curIn{font-size:22px;font-weight:700;color:#cfd6e4;font-variant-numeric:tabular-nums}
-#nextRow{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:17px;margin-top:2px}
-#nextRow b{font-weight:700}#nextIn{color:#9aa4b8;font-variant-numeric:tabular-nums}
+#labRow{display:flex;gap:10px;align-items:flex-start}.lc{flex:1;min-width:0}.lc small{display:block;font-size:12px;letter-spacing:.12em;color:#9aa4b8}#curLab,#nextLab{font-size:clamp(26px,8.5vw,46px);font-weight:800;line-height:1.05;word-break:break-word}#curLab{color:#fff}
+#nextIn{color:#cfd6e4;font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;margin-top:2px}
 #trk{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 #trkName{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#trkNext{color:#8f9bb0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
 #bpm{color:#ff9f43;font-weight:700;white-space:nowrap}
@@ -60,9 +58,9 @@ canvas{display:block;width:100%;border-radius:10px;touch-action:pan-y}
   <div id="openView"><div id="loadStatus"></div><div id="progWrap"><div id="prog"></div></div><div id="loadMsg" style="margin:6px 0 0;color:#cfd6e4"></div><button id="backLib" class="big" style="display:none">‹ Libreria</button></div>
 </div>
 <div id="player">
-  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><button id="leadBtn" style="padding:4px 10px;font-size:12px"></button><div id="bpm"></div></div>
+  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><div id="bpm"></div></div>
   <div class="row"><div class="time" id="tElapsed">0:00</div><div class="time"><small id="tRemain">-0:00</small></div></div>
-  <div id="labCard"><div id="curLab">—</div><div id="curIn"></div><div id="nextRow"><span>Poi: <b id="nextLab"></b></span><span id="nextIn"></span></div></div>
+  <div id="labCard"><div id="labRow"><div class="lc"><small>ORA</small><div id="curLab">—</div></div><div class="lc"><small>POI</small><div id="nextLab"></div></div></div><div id="nextIn"></div></div>
   <div id="trk"><div id="trkName"></div><div id="trkNext"></div></div>
   <div id="tlWrap"><canvas id="tl"></canvas><button id="goHere">Salta qui</button><button id="cancelPan">✕</button></div>
   <canvas id="mini"></canvas>
@@ -879,7 +877,7 @@ root.SoundTouchLib={SoundTouch};
 const VOL_FLAGS=0x80|0x100|0x8000; // nodi della curva di volume (dB)
 function u32(d,o){return d[o]|(d[o+1]<<8)|(d[o+2]<<16)|(d[o+3]<<24)>>>0;}
 function u32u(d,o){return (d[o]|(d[o+1]<<8)|(d[o+2]<<16)|(d[o+3]<<24))>>>0;}
-function i64(d,o){return u32u(d,o)+u32u(d,o+4)*4294967296;}
+function i64(d,o){const lo=u32u(d,o),hi=d[o+4]|d[o+5]<<8|d[o+6]<<16|d[o+7]<<24;return lo+hi*4294967296;}
 function f32(d,o){return new DataView(d.buffer,d.byteOffset+o,4).getFloat32(0,true);}
 function utf16(d,o,n){let s='';for(let i=0;i+1<n;i+=2)s+=String.fromCharCode(d[o+i]|(d[o+i+1]<<8));return s;}
 function tag(d,o){return String.fromCharCode(d[o],d[o+1],d[o+2],d[o+3]);}
@@ -1439,13 +1437,10 @@ function updateUI(){
   if(!S.ready)return;
   const G=ctx&&S.tl?Gnow():S.Lofs;const L=G-S.Lofs,Ltot=S.Lend-S.Lofs;
   $('tElapsed').textContent=fmt(Math.max(0,L));$('tRemain').textContent='-'+fmt(Math.max(0,Ltot-L));
-  const li=dispLabelIdx(G);const cur=S.labels[li],nxt=S.labels[li+1];
-  $('curLab').textContent=cur?cleanLabel(cur.text):'—';$('curLab').style.color=cur?cur.col:'#fff';
-  $('curIn').textContent=cur?(cur.G-G>0.5?'tra '+fmt(cur.G-G):'ora'):'';
-  $('leadBtn').textContent='Anticipo '+S.lead+' s';
-  $('nextLab').textContent=nxt?cleanLabel(nxt.text):'fine';
+  const li=curLabelIdx(G);const cur=S.labels[li],nxt=S.labels[li+1];
+  $('curLab').textContent=cur?cleanLabel(cur.text):'—';$('curLab').style.color='#fff';
+  $('nextLab').textContent=nxt?cleanLabel(nxt.text):'fine';$('nextLab').style.color=nxt?nxt.col:'#889';
   $('nextIn').textContent=nxt?'tra '+fmt(Math.max(0,nxt.G-G)):'';
-  $('nextLab').style.color=nxt?nxt.col:'#889';
   const ti=curTrackIdx(G),t=S.tl.tracks[ti],nt=S.tl.tracks[ti+1];
   $('trkName').textContent=t?(ti+1)+'. '+t.title:'';
   $('trkNext').textContent=nt?'Poi: '+nt.title:'Ultimo brano';
@@ -1535,7 +1530,6 @@ $('goHere').onclick=()=>{const G=S.viewCenter;endPan();seek(G);};
 $('cancelPan').onclick=endPan;
 $('zoomIn').onclick=()=>{S.viewSpan=Math.max(40,S.viewSpan/1.6);updateUI();};
 $('zoomOut').onclick=()=>{S.viewSpan=Math.min(1200,S.viewSpan*1.6);updateUI();};
-$('leadBtn').onclick=()=>{S.lead=LEADS[(LEADS.indexOf(S.lead)+1)%LEADS.length];try{localStorage.setItem('heatLead',S.lead);}catch(e){}lastLab=-2;updateUI();};
 $('playBtn').onclick=()=>{S.playing?pause():play();};
 function labelJump(dir){
   const G=Gnow();let li=curLabelIdx(G);
