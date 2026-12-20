@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0e14"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><title>Lezioni HEAT</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0e14;color:#e8ecf3;font-family:system-ui,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:#1b2230;border:1px solid #2b3446;border-radius:14px;padding:10px 14px}
+button:active{background:#2a3550}
+#loader{padding:20px;overflow:auto;height:100%}
+#loader h1{margin:6px 0 4px;font-size:26px}
+.big{display:block;width:100%;padding:18px;font-size:19px;background:#ff7a1a;color:#10131a;border:0;font-weight:700;margin:14px 0}
+.big:disabled{background:#3a3f4c;color:#8a93a5}
+#pick,#pickOnce,#pickDir{display:none}
+.sec{flex:1;text-align:center;font-size:13px;background:#1b2230;border:1px solid #2b3446;border-radius:12px;padding:10px;cursor:pointer;color:#cfd6e4}
+.lesson{display:flex;align-items:center;gap:8px;background:#141a26;border:1px solid #232d42;border-radius:14px;margin:8px 0;padding:0 0 0 14px}.lesson .ln{flex:1;padding:14px 0;min-width:0}.lesson b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lesson span{font-size:13px}.good{color:#7bd88f}.bad{color:#ff9f43}.lesson .del{border:0;background:none;color:#8f9bb0;padding:16px}.empty{color:#9aa4b8;padding:14px 0}
+.tl{padding-left:22px;margin:8px 0}.tl li{padding:3px 0;color:#9aa4b8}.tl li.ok{color:#9fe0a8}.tl li.cur{color:#fff;font-weight:700}.tl li.miss{color:#ff7b7b}
+#progWrap{display:none;height:8px;background:#1b2230;border-radius:4px;overflow:hidden;margin:8px 0}#prog{height:100%;background:#ff7a1a;width:0}
+#player{display:none;flex-direction:column;height:100%;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#lessonTitle{font-weight:700;font-size:14px;color:#9aa4b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}.time small{font-size:13px;color:#8f9bb0;font-weight:400}
+#labCard{background:#141a26;border:1px solid #232d42;border-radius:16px;padding:8px 14px;text-align:center}
+#curLab{font-size:clamp(30px,10vw,52px);font-weight:800;line-height:1.05;word-break:break-word}
+#nextRow{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:17px;margin-top:2px}
+#nextRow b{font-weight:700}#nextIn{color:#9aa4b8;font-variant-numeric:tabular-nums}
+#trk{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+#trkName{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#trkNext{color:#8f9bb0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
+#bpm{color:#ff9f43;font-weight:700;white-space:nowrap}
+#tlWrap{position:relative}
+canvas{display:block;width:100%;border-radius:10px;touch-action:pan-y}
+#tl{height:150px;touch-action:none}#mini{height:34px;touch-action:none}
+#goHere{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:26px;background:#ff7a1a;color:#10131a;font-weight:700;border:0;box-shadow:0 2px 10px #000a}
+#cancelPan{position:absolute;right:6px;top:6px;padding:4px 10px;font-size:13px;display:none}
+#controls{display:flex;gap:8px;justify-content:center;align-items:center}
+#controls button{min-width:52px;font-size:20px;padding:12px}
+#playBtn{background:#ff7a1a;color:#10131a;border:0;font-size:28px;min-width:90px;font-weight:700}
+.tabs{display:flex;gap:6px}.tab{flex:1;padding:8px;font-size:14px;border-radius:10px}.tab.on{background:#2a3550;border-color:#4a5b85}
+.list{flex:1;overflow:auto;margin:0;padding:0;list-style:none;border-radius:10px;background:#0f1218}
+.list li{display:flex;justify-content:space-between;gap:8px;padding:11px 12px;border-bottom:1px solid #1b2230;font-size:16px}
+.list li span{color:#8f9bb0;font-variant-numeric:tabular-nums}.list li.on{background:#1d2740}
+#trkList{display:none}
+#sheet{display:none;position:fixed;inset:0;background:#000a;align-items:flex-end;justify-content:center;z-index:5}
+#sheet div{background:#1b2230;border-radius:18px 18px 0 0;padding:20px;width:100%;max-width:520px;text-align:center}
+#sheet p{font-size:19px;margin:0 0 14px}#sheet button{width:46%;margin:0 2%;padding:14px;font-size:17px}#sheetYes{background:#ff7a1a;color:#10131a;border:0;font-weight:700}
+#prep{display:none;position:fixed;inset:0;background:#0b0e14d8;align-items:center;justify-content:center;font-size:22px;z-index:6}
+</style></head><body>
+<div id="loader">
+  <div id="libView">
+    <h1>Lezioni HEAT</h1>
+    <div id="libInfo" style="color:#8f9bb0;font-size:13px"></div>
+    <div id="libList"></div>
+    <label class="big" style="text-align:center;border-radius:14px;cursor:pointer">Aggiungi lezioni e brani<input id="pick" type="file" multiple accept=".mmp,.mp3,.m4a,.wav,.ogg,.flac,.aac,audio/*,application/octet-stream"></label>
+    <button id="dirBtn" class="sec" style="width:100%;margin-top:8px">Cerca i brani mancanti in una cartella</button><button id="savedDirBtn" class="sec" style="width:100%;margin-top:6px;display:none"></button><input id="pickDir" type="file" multiple webkitdirectory style="display:none">
+    <div id="libMsg" style="color:#cfd6e4;min-height:20px"></div>
+    <div class="row" style="gap:8px;margin-top:6px"><label class="sec">Apri una lezione senza salvarla<input id="pickOnce" type="file" multiple accept=".mmp,.mp3,.m4a,.wav,.ogg,.flac,.aac,audio/*,application/octet-stream"></label><button id="cleanBtn" class="sec">Elimina brani inutilizzati</button></div>
+    <p style="color:#6d7a90;font-size:12px">Puoi scegliere molti file insieme (anche da cartelle diverse in più volte). Le lezioni e i brani importati restano nell'app e funzionano anche senza rete.</p>
+  </div>
+  <div id="openView"><div id="loadStatus"></div><div id="progWrap"><div id="prog"></div></div><div id="loadMsg" style="margin:6px 0 0;color:#cfd6e4"></div><button id="backLib" class="big" style="display:none">‹ Libreria</button></div>
+</div>
+<div id="player">
+  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><div id="bpm"></div></div>
+  <div class="row"><div class="time" id="tElapsed">0:00</div><div class="time"><small id="tRemain">-0:00</small></div></div>
+  <div id="labCard"><div id="curLab">—</div><div id="nextRow"><span>Poi: <b id="nextLab"></b></span><span id="nextIn"></span></div></div>
+  <div id="trk"><div id="trkName"></div><div id="trkNext"></div></div>
+  <div id="tlWrap"><canvas id="tl"></canvas><button id="goHere">Salta qui</button><button id="cancelPan">✕</button></div>
+  <canvas id="mini"></canvas>
+  <div class="row" style="gap:6px"><button id="zoomOut" style="padding:6px 12px">−</button><span style="color:#8f9bb0;font-size:12px">tocca la barra per scegliere un punto · trascina la timeline</span><button id="zoomIn" style="padding:6px 12px">+</button></div>
+  <div id="controls"><button id="prevBtn">⏮</button><button id="back15">−15</button><button id="playBtn">▶</button><button id="fwd15">+15</button><button id="nextBtn">⏭</button></div>
+  <div class="tabs"><button class="tab on" data-t="lab">Etichette</button><button class="tab" data-t="trk">Brani</button></div>
+  <ul id="labList" class="list"></ul><ul id="trkList" class="list"></ul>
+</div>
+<div id="sheet"><div><p id="sheetTxt"></p><button id="sheetNo">Annulla</button><button id="sheetYes">Salta</button></div></div>
+<div id="prep"><span id="prepTxt">Preparazione…</span></div>
+<audio id="out" playsinline></audio>
+<script>(function(root){
+/*
+ * SoundTouch JS v0.3.0 audio processing library
+ * Copyright (c) Olli Parviainen
+ * Copyright (c) Ryan Berdeen
+ * Copyright (c) Jakub Fiala
+ * Copyright (c) Steve 'Cutter' Blades
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ */
+
+class FifoSampleBuffer {
+  constructor() {
+    this._vector = new Float32Array();
+    this._position = 0;
+    this._frameCount = 0;
+  }
+  get vector() {
+    return this._vector;
+  }
+  get position() {
+    return this._position;
+  }
+  get startIndex() {
+    return this._position * 2;
+  }
+  get frameCount() {
+    return this._frameCount;
+  }
+  get endIndex() {
+    return (this._position + this._frameCount) * 2;
+  }
+  clear() {
+    this._vector.fill(0);
+    this._position = 0;
+    this._frameCount = 0;
+  }
+  put(numFrames) {
+    this._frameCount += numFrames;
+  }
+  putSamples(samples, position, numFrames = 0) {
+    position = position || 0;
+    const sourceOffset = position * 2;
+    if (!(numFrames >= 0)) {
+      numFrames = (samples.length - sourceOffset) / 2;
+    }
+    const numSamples = numFrames * 2;
+    this.ensureCapacity(numFrames + this._frameCount);
+    const destOffset = this.endIndex;
+    this.vector.set(samples.subarray(sourceOffset, sourceOffset + numSamples), destOffset);
+    this._frameCount += numFrames;
+  }
+  putBuffer(buffer, position, numFrames = 0) {
+    position = position || 0;
+    if (!(numFrames >= 0)) {
+      numFrames = buffer.frameCount - position;
+    }
+    this.putSamples(buffer.vector, buffer.position + position, numFrames);
+  }
+  receive(numFrames) {
+    if (!(numFrames >= 0) || numFrames > this._frameCount) {
+      numFrames = this.frameCount;
+    }
+    this._frameCount -= numFrames;
+    this._position += numFrames;
+  }
+  receiveSamples(output, numFrames = 0) {
+    const numSamples = numFrames * 2;
+    const sourceOffset = this.startIndex;
+    output.set(this._vector.subarray(sourceOffset, sourceOffset + numSamples));
+    this.receive(numFrames);
+  }
+  extract(output, position = 0, numFrames = 0) {
+    const sourceOffset = this.startIndex + position * 2;
+    const numSamples = numFrames * 2;
+    output.set(this._vector.subarray(sourceOffset, sourceOffset + numSamples));
+  }
+  ensureCapacity(numFrames = 0) {
+    const minLength = parseInt(numFrames * 2);
+    if (this._vector.length < minLength) {
+      const newVector = new Float32Array(minLength);
+      newVector.set(this._vector.subarray(this.startIndex, this.endIndex));
+      this._vector = newVector;
+      this._position = 0;
+    } else {
+      this.rewind();
+    }
+  }
+  ensureAdditionalCapacity(numFrames = 0) {
+    this.ensureCapacity(this._frameCount + numFrames);
+  }
+  rewind() {
+    if (this._position > 0) {
+      this._vector.set(this._vector.subarray(this.startIndex, this.endIndex));
+      this._position = 0;
+    }
+  }
+}
+
+class AbstractFifoSamplePipe {
+  constructor(createBuffers) {
+    if (createBuffers) {
+      this._inputBuffer = new FifoSampleBuffer();
+      this._outputBuffer = new FifoSampleBuffer();
+    } else {
+      this._inputBuffer = this._outputBuffer = null;
+    }
+  }
+  get inputBuffer() {
+    return this._inputBuffer;
+  }
+  set inputBuffer(inputBuffer) {
+    this._inputBuffer = inputBuffer;
+  }
+  get outputBuffer() {
+    return this._outputBuffer;
+  }
+  set outputBuffer(outputBuffer) {
+    this._outputBuffer = outputBuffer;
+  }
+  clear() {
+    this._inputBuffer.clear();
+    this._outputBuffer.clear();
+  }
+}
+
+class RateTransposer extends AbstractFifoSamplePipe {
+  constructor(createBuffers) {
+    super(createBuffers);
+    this.reset();
+    this._rate = 1;
+  }
+  set rate(rate) {
+    this._rate = rate;
+  }
+  reset() {
+    this.slopeCount = 0;
+    this.prevSampleL = 0;
+    this.prevSampleR = 0;
+  }
+  clear() {
+    super.clear();
+    this.reset();
+  }
+  clone() {
+    const result = new RateTransposer();
+    result.rate = this._rate;
+    return result;
+  }
+  process() {
+    const numFrames = this._inputBuffer.frameCount;
+    this._outputBuffer.ensureAdditionalCapacity(numFrames / this._rate + 1);
+    const numFramesOutput = this.transpose(numFrames);
+    this._inputBuffer.receive();
+    this._outputBuffer.put(numFramesOutput);
+  }
+  transpose(numFrames = 0) {
+    if (numFrames === 0) {
+      return 0;
+    }
+    const src = this._inputBuffer.vector;
+    const srcOffset = this._inputBuffer.startIndex;
+    const dest = this._outputBuffer.vector;
+    const destOffset = this._outputBuffer.endIndex;
+    let used = 0;
+    let i = 0;
+    while (this.slopeCount < 1.0) {
+      dest[destOffset + 2 * i] = (1.0 - this.slopeCount) * this.prevSampleL + this.slopeCount * src[srcOffset];
+      dest[destOffset + 2 * i + 1] = (1.0 - this.slopeCount) * this.prevSampleR + this.slopeCount * src[srcOffset + 1];
+      i = i + 1;
+      this.slopeCount += this._rate;
+    }
+    this.slopeCount -= 1.0;
+    if (numFrames !== 1) {
+      out: while (true) {
+        while (this.slopeCount > 1.0) {
+          this.slopeCount -= 1.0;
+          used = used + 1;
+          if (used >= numFrames - 1) {
+            break out;
+          }
+        }
+        const srcIndex = srcOffset + 2 * used;
+        dest[destOffset + 2 * i] = (1.0 - this.slopeCount) * src[srcIndex] + this.slopeCount * src[srcIndex + 2];
+        dest[destOffset + 2 * i + 1] = (1.0 - this.slopeCount) * src[srcIndex + 1] + this.slopeCount * src[srcIndex + 3];
+        i = i + 1;
+        this.slopeCount += this._rate;
+      }
+    }
+    this.prevSampleL = src[srcOffset + 2 * numFrames - 2];
+    this.prevSampleR = src[srcOffset + 2 * numFrames - 1];
+    return i;
+  }
+}
+
+class FilterSupport {
+  constructor(pipe) {
+    this._pipe = pipe;
+  }
+  get pipe() {
+    return this._pipe;
+  }
+  get inputBuffer() {
+    return this._pipe.inputBuffer;
+  }
+  get outputBuffer() {
+    return this._pipe.outputBuffer;
+  }
+  fillInputBuffer(
+  ) {
+    throw new Error('fillInputBuffer() not overridden');
+  }
+  fillOutputBuffer(numFrames = 0) {
+    while (this.outputBuffer.frameCount < numFrames) {
+      const numInputFrames = 8192 * 2 - this.inputBuffer.frameCount;
+      this.fillInputBuffer(numInputFrames);
+      if (this.inputBuffer.frameCount < 8192 * 2) {
+        break;
+      }
+      this._pipe.process();
+    }
+  }
+  clear() {
+    this._pipe.clear();
+  }
+}
+
+const noop = function () {
+  return;
+};
+
+class SimpleFilter extends FilterSupport {
+  constructor(sourceSound, pipe, callback = noop) {
+    super(pipe);
+    this.callback = callback;
+    this.sourceSound = sourceSound;
+    this.historyBufferSize = 22050;
+    this._sourcePosition = 0;
+    this.outputBufferPosition = 0;
+    this._position = 0;
+  }
+  get position() {
+    return this._position;
+  }
+  set position(position) {
+    if (position > this._position) {
+      throw new RangeError('New position may not be greater than current position');
+    }
+    const newOutputBufferPosition = this.outputBufferPosition - (this._position - position);
+    if (newOutputBufferPosition < 0) {
+      throw new RangeError('New position falls outside of history buffer');
+    }
+    this.outputBufferPosition = newOutputBufferPosition;
+    this._position = position;
+  }
+  get sourcePosition() {
+    return this._sourcePosition;
+  }
+  set sourcePosition(sourcePosition) {
+    this.clear();
+    this._sourcePosition = sourcePosition;
+  }
+  onEnd() {
+    this.callback();
+  }
+  fillInputBuffer(numFrames = 0) {
+    const samples = new Float32Array(numFrames * 2);
+    const numFramesExtracted = this.sourceSound.extract(samples, numFrames, this._sourcePosition);
+    this._sourcePosition += numFramesExtracted;
+    this.inputBuffer.putSamples(samples, 0, numFramesExtracted);
+  }
+  extract(target, numFrames = 0) {
+    this.fillOutputBuffer(this.outputBufferPosition + numFrames);
+    const numFramesExtracted = Math.min(numFrames, this.outputBuffer.frameCount - this.outputBufferPosition);
+    this.outputBuffer.extract(target, this.outputBufferPosition, numFramesExtracted);
+    const currentFrames = this.outputBufferPosition + numFramesExtracted;
+    this.outputBufferPosition = Math.min(this.historyBufferSize, currentFrames);
+    this.outputBuffer.receive(Math.max(currentFrames - this.historyBufferSize, 0));
+    this._position += numFramesExtracted;
+    return numFramesExtracted;
+  }
+  handleSampleData(event) {
+    this.extract(event.data, 4096);
+  }
+  clear() {
+    super.clear();
+    this.outputBufferPosition = 0;
+  }
+}
+
+const USE_AUTO_SEQUENCE_LEN = 0;
+const DEFAULT_SEQUENCE_MS = USE_AUTO_SEQUENCE_LEN;
+const USE_AUTO_SEEKWINDOW_LEN = 0;
+const DEFAULT_SEEKWINDOW_MS = USE_AUTO_SEEKWINDOW_LEN;
+const DEFAULT_OVERLAP_MS = 8;
+const _SCAN_OFFSETS = [[124, 186, 248, 310, 372, 434, 496, 558, 620, 682, 744, 806, 868, 930, 992, 1054, 1116, 1178, 1240, 1302, 1364, 1426, 1488, 0], [-100, -75, -50, -25, 25, 50, 75, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-20, -15, -10, -5, 5, 10, 15, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-4, -3, -2, -1, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+const AUTOSEQ_TEMPO_LOW = 0.25;
+const AUTOSEQ_TEMPO_TOP = 4.0;
+const AUTOSEQ_AT_MIN = 125.0;
+const AUTOSEQ_AT_MAX = 50.0;
+const AUTOSEQ_K = (AUTOSEQ_AT_MAX - AUTOSEQ_AT_MIN) / (AUTOSEQ_TEMPO_TOP - AUTOSEQ_TEMPO_LOW);
+const AUTOSEQ_C = AUTOSEQ_AT_MIN - AUTOSEQ_K * AUTOSEQ_TEMPO_LOW;
+const AUTOSEEK_AT_MIN = 25.0;
+const AUTOSEEK_AT_MAX = 15.0;
+const AUTOSEEK_K = (AUTOSEEK_AT_MAX - AUTOSEEK_AT_MIN) / (AUTOSEQ_TEMPO_TOP - AUTOSEQ_TEMPO_LOW);
+const AUTOSEEK_C = AUTOSEEK_AT_MIN - AUTOSEEK_K * AUTOSEQ_TEMPO_LOW;
+class Stretch extends AbstractFifoSamplePipe {
+  constructor(createBuffers) {
+    super(createBuffers);
+    this._quickSeek = true;
+    this.midBufferDirty = false;
+    this.midBuffer = null;
+    this.overlapLength = 0;
+    this.autoSeqSetting = true;
+    this.autoSeekSetting = true;
+    this._tempo = 1;
+    this.setParameters(44100, DEFAULT_SEQUENCE_MS, DEFAULT_SEEKWINDOW_MS, DEFAULT_OVERLAP_MS);
+  }
+  clear() {
+    super.clear();
+    this.clearMidBuffer();
+  }
+  clearMidBuffer() {
+    this.midBufferDirty = false;
+    this.midBuffer = null;
+    if (this.refMidBuffer) {
+      this.refMidBuffer.fill(0);
+    }
+    this.skipFract = 0;
+  }
+  setParameters(sampleRate, sequenceMs, seekWindowMs, overlapMs) {
+    if (sampleRate > 0) {
+      this.sampleRate = sampleRate;
+    }
+    if (overlapMs > 0) {
+      this.overlapMs = overlapMs;
+    }
+    if (sequenceMs > 0) {
+      this.sequenceMs = sequenceMs;
+      this.autoSeqSetting = false;
+    } else {
+      this.autoSeqSetting = true;
+    }
+    if (seekWindowMs > 0) {
+      this.seekWindowMs = seekWindowMs;
+      this.autoSeekSetting = false;
+    } else {
+      this.autoSeekSetting = true;
+    }
+    this.calculateSequenceParameters();
+    this.calculateOverlapLength(this.overlapMs);
+    this.tempo = this._tempo;
+  }
+  set tempo(newTempo) {
+    let intskip;
+    this._tempo = newTempo;
+    this.calculateSequenceParameters();
+    this.nominalSkip = this._tempo * (this.seekWindowLength - this.overlapLength);
+    this.skipFract = 0;
+    intskip = Math.floor(this.nominalSkip + 0.5);
+    this.sampleReq = Math.max(intskip + this.overlapLength, this.seekWindowLength) + this.seekLength;
+  }
+  get tempo() {
+    return this._tempo;
+  }
+  get inputChunkSize() {
+    return this.sampleReq;
+  }
+  get outputChunkSize() {
+    return this.overlapLength + Math.max(0, this.seekWindowLength - 2 * this.overlapLength);
+  }
+  calculateOverlapLength(overlapInMsec = 0) {
+    let newOvl;
+    newOvl = this.sampleRate * overlapInMsec / 1000;
+    newOvl = newOvl < 16 ? 16 : newOvl;
+    newOvl -= newOvl % 8;
+    this.overlapLength = newOvl;
+    this.refMidBuffer = new Float32Array(this.overlapLength * 2);
+    this.midBuffer = new Float32Array(this.overlapLength * 2);
+  }
+  checkLimits(x, mi, ma) {
+    return x < mi ? mi : x > ma ? ma : x;
+  }
+  calculateSequenceParameters() {
+    let seq;
+    let seek;
+    if (this.autoSeqSetting) {
+      seq = AUTOSEQ_C + AUTOSEQ_K * this._tempo;
+      seq = this.checkLimits(seq, AUTOSEQ_AT_MAX, AUTOSEQ_AT_MIN);
+      this.sequenceMs = Math.floor(seq + 0.5);
+    }
+    if (this.autoSeekSetting) {
+      seek = AUTOSEEK_C + AUTOSEEK_K * this._tempo;
+      seek = this.checkLimits(seek, AUTOSEEK_AT_MAX, AUTOSEEK_AT_MIN);
+      this.seekWindowMs = Math.floor(seek + 0.5);
+    }
+    this.seekWindowLength = Math.floor(this.sampleRate * this.sequenceMs / 1000);
+    this.seekLength = Math.floor(this.sampleRate * this.seekWindowMs / 1000);
+  }
+  set quickSeek(enable) {
+    this._quickSeek = enable;
+  }
+  clone() {
+    const result = new Stretch();
+    result.tempo = this._tempo;
+    result.setParameters(this.sampleRate, this.sequenceMs, this.seekWindowMs, this.overlapMs);
+    return result;
+  }
+  seekBestOverlapPosition() {
+    return this._quickSeek ? this.seekBestOverlapPositionStereoQuick() : this.seekBestOverlapPositionStereo();
+  }
+  seekBestOverlapPositionStereo() {
+    let bestOffset;
+    let bestCorrelation;
+    let correlation;
+    let i = 0;
+    this.preCalculateCorrelationReferenceStereo();
+    bestOffset = 0;
+    bestCorrelation = Number.MIN_VALUE;
+    for (; i < this.seekLength; i = i + 1) {
+      correlation = this.calculateCrossCorrelationStereo(2 * i, this.refMidBuffer);
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        bestOffset = i;
+      }
+    }
+    return bestOffset;
+  }
+  seekBestOverlapPositionStereoQuick() {
+    let bestOffset;
+    let bestCorrelation;
+    let correlation;
+    let scanCount = 0;
+    let correlationOffset;
+    let tempOffset;
+    this.preCalculateCorrelationReferenceStereo();
+    bestCorrelation = Number.MIN_VALUE;
+    bestOffset = 0;
+    correlationOffset = 0;
+    tempOffset = 0;
+    for (; scanCount < 4; scanCount = scanCount + 1) {
+      let j = 0;
+      while (_SCAN_OFFSETS[scanCount][j]) {
+        tempOffset = correlationOffset + _SCAN_OFFSETS[scanCount][j];
+        if (tempOffset >= this.seekLength) {
+          break;
+        }
+        correlation = this.calculateCrossCorrelationStereo(2 * tempOffset, this.refMidBuffer);
+        if (correlation > bestCorrelation) {
+          bestCorrelation = correlation;
+          bestOffset = tempOffset;
+        }
+        j = j + 1;
+      }
+      correlationOffset = bestOffset;
+    }
+    return bestOffset;
+  }
+  preCalculateCorrelationReferenceStereo() {
+    let i = 0;
+    let context;
+    let temp;
+    for (; i < this.overlapLength; i = i + 1) {
+      temp = i * (this.overlapLength - i);
+      context = i * 2;
+      this.refMidBuffer[context] = this.midBuffer[context] * temp;
+      this.refMidBuffer[context + 1] = this.midBuffer[context + 1] * temp;
+    }
+  }
+  calculateCrossCorrelationStereo(mixingPosition, compare) {
+    const mixing = this._inputBuffer.vector;
+    mixingPosition += this._inputBuffer.startIndex;
+    let correlation = 0;
+    let i = 2;
+    const calcLength = 2 * this.overlapLength;
+    let mixingOffset;
+    for (; i < calcLength; i = i + 2) {
+      mixingOffset = i + mixingPosition;
+      correlation += mixing[mixingOffset] * compare[i] + mixing[mixingOffset + 1] * compare[i + 1];
+    }
+    return correlation;
+  }
+  overlap(overlapPosition) {
+    this.overlapStereo(2 * overlapPosition);
+  }
+  overlapStereo(inputPosition) {
+    const input = this._inputBuffer.vector;
+    inputPosition += this._inputBuffer.startIndex;
+    const output = this._outputBuffer.vector;
+    const outputPosition = this._outputBuffer.endIndex;
+    let i = 0;
+    let context;
+    let tempFrame;
+    const frameScale = 1 / this.overlapLength;
+    let fi;
+    let inputOffset;
+    let outputOffset;
+    for (; i < this.overlapLength; i = i + 1) {
+      tempFrame = (this.overlapLength - i) * frameScale;
+      fi = i * frameScale;
+      context = 2 * i;
+      inputOffset = context + inputPosition;
+      outputOffset = context + outputPosition;
+      output[outputOffset + 0] = input[inputOffset + 0] * fi + this.midBuffer[context + 0] * tempFrame;
+      output[outputOffset + 1] = input[inputOffset + 1] * fi + this.midBuffer[context + 1] * tempFrame;
+    }
+  }
+  process() {
+    let offset;
+    let temp;
+    let overlapSkip;
+    if (this.midBuffer === null) {
+      if (this._inputBuffer.frameCount < this.overlapLength) {
+        return;
+      }
+      this.midBuffer = new Float32Array(this.overlapLength * 2);
+      this._inputBuffer.receiveSamples(this.midBuffer, this.overlapLength);
+    }
+    while (this._inputBuffer.frameCount >= this.sampleReq) {
+      offset = this.seekBestOverlapPosition();
+      this._outputBuffer.ensureAdditionalCapacity(this.overlapLength);
+      this.overlap(Math.floor(offset));
+      this._outputBuffer.put(this.overlapLength);
+      temp = this.seekWindowLength - 2 * this.overlapLength;
+      if (temp > 0) {
+        this._outputBuffer.putBuffer(this._inputBuffer, offset + this.overlapLength, temp);
+      }
+      const start = this._inputBuffer.startIndex + 2 * (offset + this.seekWindowLength - this.overlapLength);
+      this.midBuffer.set(this._inputBuffer.vector.subarray(start, start + 2 * this.overlapLength));
+      this.skipFract += this.nominalSkip;
+      overlapSkip = Math.floor(this.skipFract);
+      this.skipFract -= overlapSkip;
+      this._inputBuffer.receive(overlapSkip);
+    }
+  }
+}
+
+const testFloatEqual = function (a, b) {
+  return (a > b ? a - b : b - a) > 1e-10;
+};
+
+class SoundTouch {
+  constructor() {
+    this.transposer = new RateTransposer(false);
+    this.stretch = new Stretch(false);
+    this._inputBuffer = new FifoSampleBuffer();
+    this._intermediateBuffer = new FifoSampleBuffer();
+    this._outputBuffer = new FifoSampleBuffer();
+    this._rate = 0;
+    this._tempo = 0;
+    this.virtualPitch = 1.0;
+    this.virtualRate = 1.0;
+    this.virtualTempo = 1.0;
+    this.calculateEffectiveRateAndTempo();
+  }
+  clear() {
+    this.transposer.clear();
+    this.stretch.clear();
+  }
+  clone() {
+    const result = new SoundTouch();
+    result.rate = this.rate;
+    result.tempo = this.tempo;
+    return result;
+  }
+  get rate() {
+    return this._rate;
+  }
+  set rate(rate) {
+    this.virtualRate = rate;
+    this.calculateEffectiveRateAndTempo();
+  }
+  set rateChange(rateChange) {
+    this._rate = 1.0 + 0.01 * rateChange;
+  }
+  get tempo() {
+    return this._tempo;
+  }
+  set tempo(tempo) {
+    this.virtualTempo = tempo;
+    this.calculateEffectiveRateAndTempo();
+  }
+  set tempoChange(tempoChange) {
+    this.tempo = 1.0 + 0.01 * tempoChange;
+  }
+  set pitch(pitch) {
+    this.virtualPitch = pitch;
+    this.calculateEffectiveRateAndTempo();
+  }
+  set pitchOctaves(pitchOctaves) {
+    this.pitch = Math.exp(0.69314718056 * pitchOctaves);
+    this.calculateEffectiveRateAndTempo();
+  }
+  set pitchSemitones(pitchSemitones) {
+    this.pitchOctaves = pitchSemitones / 12.0;
+  }
+  get inputBuffer() {
+    return this._inputBuffer;
+  }
+  get outputBuffer() {
+    return this._outputBuffer;
+  }
+  calculateEffectiveRateAndTempo() {
+    const previousTempo = this._tempo;
+    const previousRate = this._rate;
+    this._tempo = this.virtualTempo / this.virtualPitch;
+    this._rate = this.virtualRate * this.virtualPitch;
+    if (testFloatEqual(this._tempo, previousTempo)) {
+      this.stretch.tempo = this._tempo;
+    }
+    if (testFloatEqual(this._rate, previousRate)) {
+      this.transposer.rate = this._rate;
+    }
+    if (this._rate > 1.0) {
+      if (this._outputBuffer != this.transposer.outputBuffer) {
+        this.stretch.inputBuffer = this._inputBuffer;
+        this.stretch.outputBuffer = this._intermediateBuffer;
+        this.transposer.inputBuffer = this._intermediateBuffer;
+        this.transposer.outputBuffer = this._outputBuffer;
+      }
+    } else {
+      if (this._outputBuffer != this.stretch.outputBuffer) {
+        this.transposer.inputBuffer = this._inputBuffer;
+        this.transposer.outputBuffer = this._intermediateBuffer;
+        this.stretch.inputBuffer = this._intermediateBuffer;
+        this.stretch.outputBuffer = this._outputBuffer;
+      }
+    }
+  }
+  process() {
+    if (this._rate > 1.0) {
+      this.stretch.process();
+      this.transposer.process();
+    } else {
+      this.transposer.process();
+      this.stretch.process();
+    }
+  }
+}
+
+class WebAudioBufferSource {
+  constructor(buffer) {
+    this.buffer = buffer;
+    this._position = 0;
+  }
+  get dualChannel() {
+    return this.buffer.numberOfChannels > 1;
+  }
+  get position() {
+    return this._position;
+  }
+  set position(value) {
+    this._position = value;
+  }
+  extract(target, numFrames = 0, position = 0) {
+    this.position = position;
+    let left = this.buffer.getChannelData(0);
+    let right = this.dualChannel ? this.buffer.getChannelData(1) : this.buffer.getChannelData(0);
+    let i = 0;
+    for (; i < numFrames; i++) {
+      target[i * 2] = left[i + position];
+      target[i * 2 + 1] = right[i + position];
+    }
+    return Math.min(numFrames, left.length - position);
+  }
+}
+
+const getWebAudioNode = function (context, filter, sourcePositionCallback = noop, bufferSize = 4096) {
+  const node = context.createScriptProcessor(bufferSize, 2, 2);
+  const samples = new Float32Array(bufferSize * 2);
+  node.onaudioprocess = event => {
+    let left = event.outputBuffer.getChannelData(0);
+    let right = event.outputBuffer.getChannelData(1);
+    let framesExtracted = filter.extract(samples, bufferSize);
+    sourcePositionCallback(filter.sourcePosition);
+    if (framesExtracted === 0) {
+      filter.onEnd();
+    }
+    let i = 0;
+    for (; i < framesExtracted; i++) {
+      left[i] = samples[i * 2];
+      right[i] = samples[i * 2 + 1];
+    }
+  };
+  return node;
+};
+
+const pad = function (n, width, z) {
+  z = z || '0';
+  n = n + '';
+  return n.length >= width ? n : new Array(width - n.length + 1).join(z) + n;
+};
+const minsSecs = function (secs) {
+  const mins = Math.floor(secs / 60);
+  const seconds = secs - mins * 60;
+  return `${mins}:${pad(parseInt(seconds), 2)}`;
+};
+
+const onUpdate = function (sourcePosition) {
+  const currentTimePlayed = this.timePlayed;
+  const sampleRate = this.sampleRate;
+  this.sourcePosition = sourcePosition;
+  this.timePlayed = sourcePosition / sampleRate;
+  if (currentTimePlayed !== this.timePlayed) {
+    const timePlayed = new CustomEvent('play', {
+      detail: {
+        timePlayed: this.timePlayed,
+        formattedTimePlayed: this.formattedTimePlayed,
+        percentagePlayed: this.percentagePlayed
+      }
+    });
+    this._node.dispatchEvent(timePlayed);
+  }
+};
+class PitchShifter {
+  constructor(context, buffer, bufferSize, onEnd = noop) {
+    this._soundtouch = new SoundTouch();
+    const source = new WebAudioBufferSource(buffer);
+    this.timePlayed = 0;
+    this.sourcePosition = 0;
+    this._filter = new SimpleFilter(source, this._soundtouch, onEnd);
+    this._node = getWebAudioNode(context, this._filter, sourcePostion => onUpdate.call(this, sourcePostion), bufferSize);
+    this.tempo = 1;
+    this.rate = 1;
+    this.duration = buffer.duration;
+    this.sampleRate = context.sampleRate;
+    this.listeners = [];
+  }
+  get formattedDuration() {
+    return minsSecs(this.duration);
+  }
+  get formattedTimePlayed() {
+    return minsSecs(this.timePlayed);
+  }
+  get percentagePlayed() {
+    return 100 * this._filter.sourcePosition / (this.duration * this.sampleRate);
+  }
+  set percentagePlayed(perc) {
+    this._filter.sourcePosition = parseInt(perc * this.duration * this.sampleRate);
+    this.sourcePosition = this._filter.sourcePosition;
+    this.timePlayed = this.sourcePosition / this.sampleRate;
+  }
+  get node() {
+    return this._node;
+  }
+  set pitch(pitch) {
+    this._soundtouch.pitch = pitch;
+  }
+  set pitchSemitones(semitone) {
+    this._soundtouch.pitchSemitones = semitone;
+  }
+  set rate(rate) {
+    this._soundtouch.rate = rate;
+  }
+  set tempo(tempo) {
+    this._soundtouch.tempo = tempo;
+  }
+  connect(toNode) {
+    this._node.connect(toNode);
+  }
+  disconnect() {
+    this._node.disconnect();
+  }
+  on(eventName, cb) {
+    this.listeners.push({
+      name: eventName,
+      cb: cb
+    });
+    this._node.addEventListener(eventName, event => cb(event.detail));
+  }
+  off(eventName = null) {
+    let listeners = this.listeners;
+    if (eventName) {
+      listeners = listeners.filter(e => e.name === eventName);
+    }
+    listeners.forEach(e => {
+      this._node.removeEventListener(e.name, event => e.cb(event.detail));
+    });
+  }
+}
+
+
+//# sourceMappingURL=soundtouch.js.map
+
+root.SoundTouchLib={SoundTouch};
+})(typeof self!=="undefined"?self:this);
+</script>
+<script>// core.js — lettura file .mmp di MixMeister Fusion e costruzione della timeline (browser + node)
+(function(root){
+'use strict';
+const VOL_FLAGS=0x80|0x100|0x8000; // nodi della curva di volume (dB)
+function u32(d,o){return d[o]|(d[o+1]<<8)|(d[o+2]<<16)|(d[o+3]<<24)>>>0;}
+function u32u(d,o){return (d[o]|(d[o+1]<<8)|(d[o+2]<<16)|(d[o+3]<<24))>>>0;}
+function i64(d,o){return u32u(d,o)+u32u(d,o+4)*4294967296;}
+function f32(d,o){return new DataView(d.buffer,d.byteOffset+o,4).getFloat32(0,true);}
+function utf16(d,o,n){let s='';for(let i=0;i+1<n;i+=2)s+=String.fromCharCode(d[o+i]|(d[o+i+1]<<8));return s;}
+function tag(d,o){return String.fromCharCode(d[o],d[o+1],d[o+2],d[o+3]);}
+function* chunks(d,o,end){
+  while(o+8<=end){
+    const t=tag(d,o),s=u32u(d,o+4);
+    if(t==='RIFF'||t==='LIST') yield {t,type:tag(d,o+8),a:o+12,b:Math.min(o+8+s,end)};
+    else yield {t,a:o+8,b:Math.min(o+8+s,end)};
+    o+=8+s+(s&1);
+  }
+}
+function parseMmp(buf){
+  const d=buf instanceof Uint8Array?buf:new Uint8Array(buf);
+  if(tag(d,0)!=='RIFF'||tag(d,8)!=='MXMP') throw new Error('Non è un file .mmp di MixMeister');
+  const tracks=[];
+  for(const c of chunks(d,12,d.length)){
+    if(c.type!=='TRKL')continue;
+    for(const ti of chunks(d,c.a,c.b)){
+      if(ti.type!=='TRKI')continue;
+      const tr={path:'',tempo:[],ly:[],cues:[],beat_us:0};
+      for(const x of chunks(d,ti.a,ti.b)){
+        if(x.t==='TRKH')tr.flags=d[x.a+38];
+        else if(x.t==='TRKF')tr.path=utf16(d,x.a,x.b-x.a).replace(/\0+$/,'');
+        else if(x.t==='TRSI')tr.trsi=utf16(d,x.a,x.b-x.a).replace(/\0+$/,'');
+        else if(x.t==='TRSO')tr.trso=utf16(d,x.a,x.b-x.a).replace(/\0+$/,'');
+        else if(x.type==='TKTM'||x.type==='TKLY'){
+          for(const m of chunks(d,x.a,x.b)){
+            if(m.t==='TKTH')tr.beat_us=i64(d,m.a);
+            else if(m.t==='TRKM'&&x.type==='TKLY'){
+              const f=u32u(d,m.a+4),t=i64(d,m.a+8)/1e6,v=f32(d,m.a+20);
+              if(f===0x04000000){ // etichetta di testo
+                if(m.b-m.a>=32){const n=u32u(d,m.a+24);tr.cues.push({t,text:utf16(d,m.a+32,Math.max(0,Math.min(n*2,m.b-m.a-32))).replace(/\0+$/,'')});}
+              } else tr.ly.push({f,t,v});
+            }
+          }
+        }
+      }
+      tr.file=tr.path.split(/[\\/]/).pop();
+      tr.title=tr.file.replace(/\.[^.]+$/,'');
+      tr.bpmOrig=tr.beat_us?240e6/tr.beat_us:0;
+      tracks.push(tr);
+    }
+  }
+  return tracks;
+}
+// ------------------------------------------------------------------ timeline
+// Ogni brano ha una propria curva di tempo (BPM in funzione del tempo locale, interpolata linearmente
+// tra i punti); i brani sono allineati facendo coincidere il punto di mix del brano uscente con
+// il punto di ingresso del successivo.
+function buildTimeline(tracks){
+  const T=tracks.map((t,i)=>{
+    const ly=t.ly,find=f=>ly.find(m=>m.f===f);
+    const entry=(find(1)||{t:0}).t;
+    const mixm=find(2);
+    const anchor=ly.find(m=>m.f===0x02000000);
+    const nodes=ly.filter(m=>m.f===0x01000000).map(m=>({t:m.t,v:m.v}));
+    const vol=ly.map((m,k)=>({m,k})).filter(o=>o.m.f&VOL_FLAGS).sort((a,b)=>a.m.t-b.m.t||a.k-b.k).map(o=>({t:o.m.t,db:o.m.v}));
+    return {i,tr:t,title:t.title,file:t.file,bo:t.bpmOrig,entry,mix:mixm?mixm.t:null,anchor,nodes,vol,
+            cues:t.cues.slice().sort((a,b)=>a.t-b.t),trsi:t.trsi||'',trso:t.trso||''};
+  });
+  let prevEnd=null;
+  for(const t of T){
+    const pts=t.nodes.map(n=>({t:n.t,v:n.v}));
+    if(t.anchor)pts.push({t:t.entry,v:t.anchor.v});
+    pts.sort((a,b)=>a.t-b.t);
+    if(!t.anchor){ // segue il tempo precedente finché non arriva il primo nodo
+      const v0=prevEnd!==null?prevEnd:(pts.length?pts[0].v:t.bo);
+      if(!pts.length||pts[0].t>t.entry)pts.unshift({t:t.entry,v:v0});
+    }
+    if(!pts.length)pts.push({t:t.entry,v:t.bo});
+    t.pts=pts;
+    t.mixTau=t.mix!==null?t.mix:(t.nodes.length?t.nodes[t.nodes.length-1].t:null);
+    t.bpmOf=function(tau){
+      const p=this.pts;if(tau<=p[0].t)return p[0].v;
+      for(let k=1;k<p.length;k++){if(tau<=p[k].t){const a=p[k-1],b=p[k];return b.t===a.t?b.v:a.v+(b.v-a.v)*(tau-a.t)/(b.t-a.t);}}
+      return p[p.length-1].v;
+    };
+    // D(tau)= secondi di uscita trascorsi tra l'ingresso e tau (>=0 se tau>=entry)
+    t.segInt=function(a,b){ // integrale bo/bpm ds tra a e b (a<=b), bpm lineare a tratti
+      const p=this.pts,bo=this.bo;let acc=0;
+      const cuts=[a];for(const q of p)if(q.t>a&&q.t<b)cuts.push(q.t);cuts.push(b);
+      for(let k=1;k<cuts.length;k++){
+        const x0=cuts[k-1],x1=cuts[k];if(x1<=x0)continue;
+        const v0=this.bpmOf(x0+1e-9),v1=this.bpmOf(x1-1e-9);
+        acc+= Math.abs(v1-v0)<1e-9 ? bo*(x1-x0)/v0 : bo*(x1-x0)/(v1-v0)*Math.log(v1/v0);
+      }
+      return acc;
+    };
+    t.D=function(tau){return tau>=this.entry?this.segInt(this.entry,tau):-this.segInt(tau,this.entry);};
+    t.Gat=function(tau){return this.Ge+this.D(tau);};
+    t.tauAt=function(G){ // inversione per bisezione
+      const target=G-this.Ge;let lo=this.entry-3600,hi=this.entry+7200;
+      for(let it=0;it<70;it++){const mid=(lo+hi)/2;if(this.D(mid)<target)lo=mid;else hi=mid;}
+      return (lo+hi)/2;
+    };
+    t.Ge=0;
+    prevEnd=t.mixTau!==null?t.bpmOf(t.mixTau):t.bpmOf(t.entry);
+  }
+  // posizionamento: ingresso del successivo = mix del precedente
+  T[0].Ge=0;
+  for(let i=1;i<T.length;i++){
+    const p=T[i-1];T[i].Ge=p.mixTau!==null?p.Gat(p.mixTau):p.Gat(p.entry);
+  }
+  const out={tracks:T};
+  out.Gof=(t,tau)=>t.Gat(tau);
+  out.tauOf=(t,G)=>t.tauAt(G);
+  // tempo mostrato: quello del brano "in primo piano" (l'ultimo entrato)
+  out.bpmAt=G=>{let k=0;for(const t of T){if(t.Ge<=G+0.01)k=t.i;}const t=T[k];return t.bpmOf(t.tauAt(G));};
+  return out;
+}
+const api={parseMmp,buildTimeline,chunks};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MMP=api;
+})(typeof self!=='undefined'?self:this);
+</script>
+<script>// engine.js — rendering con time-stretch (SoundTouch) e riproduzione con Web Audio
+(function(root){
+'use strict';
+const ST=root.SoundTouchLib;
+function dbAt(vol,tau){
+  if(!vol.length)return 0;
+  if(tau<=vol[0].t)return vol[0].db;
+  let k=0;for(let j=0;j<vol.length;j++){if(vol[j].t<=tau)k=j;else break;}
+  if(k>=vol.length-1)return vol[vol.length-1].db;
+  const a=vol[k],b=vol[k+1];if(b.t===a.t)return b.db;
+  return a.db+(b.db-a.db)*(tau-a.t)/(b.t-a.t);
+}
+const amp=db=>db<=-49?0:Math.pow(10,db/20);
+// Renderizzatore di una traccia: produce segmenti audio già stirati al tempo globale e con curva di volume
+class TrackRenderer{
+  constructor(tl,t,src,sr,tauStart){
+    this.tl=tl;this.t=t;this.src=src;this.sr=sr;
+    this.L=src.getChannelData(0);this.R=src.numberOfChannels>1?src.getChannelData(1):this.L;
+    this.n=this.L.length;
+    this.tau=Math.max(0,tauStart);this.G=tl.Gof(t,this.tau);
+    this.G0=this.G;this.outFrames=0;
+    this.st=new ST.SoundTouch();this.st.tempo=1;
+    this.mapG=[this.G];this.mapT=[this.tau];this.mp=0;
+    this.done=false;this.endTau=t.endTau;
+    this.inter=new Float32Array(2048*2);
+    this.pending=[];this.pendingFrames=0;
+    this.skip=0; this.flushed=false;
+  }
+  get outEndG(){return this.G0+this.outFrames/this.sr;}
+  // un blocco di input
+  step(){
+    const B=1024,sr=this.sr,t=this.t,tl=this.tl;
+    const i0=Math.floor(this.tau*sr);
+    if(i0>=this.n||this.tau>=this.endTau){this.done=true;return;}
+    const m=Math.min(B,this.n-i0);
+    const rate=t.bpmOf(this.tau+0.5*m/sr)/t.bo;
+    this.st.tempo=rate;
+    const I=this.inter;
+    for(let k=0;k<m;k++){I[2*k]=this.L[i0+k];I[2*k+1]=this.R[i0+k];}
+    this.st.inputBuffer.putSamples(I,0,m);
+    this.st.process();
+    const f=this.st.outputBuffer.frameCount;
+    if(f>0){const o=new Float32Array(f*2);this.st.outputBuffer.extract(o,0,f);this.st.outputBuffer.receive(f);this.pending.push(o);this.pendingFrames+=f;}
+    this.G+=(m/sr)/rate;this.tau+=m/sr;
+    this.mapG.push(this.G);this.mapT.push(this.tau);
+  }
+  tauAtG(G){ // inversione monotona
+    const mg=this.mapG,mt=this.mapT;
+    if(G<=mg[0])return mt[0]-(mg[0]-G)*(this.t.bpmOf(mt[0])/this.t.bo);
+    while(this.mp<mg.length-2&&mg[this.mp+1]<G)this.mp++;
+    if(this.mp>mg.length-2)this.mp=mg.length-2;
+    if(mg.length<2)return mt[0];
+    const a=mg[this.mp],b=mg[this.mp+1];const u=b>a?(G-a)/(b-a):0;
+    return mt[this.mp]+(mt[this.mp+1]-mt[this.mp])*u;
+  }
+  // produce un segmento di ~secs secondi di uscita (sincrono, in porzioni)
+  *renderGen(secs){
+    const want=Math.floor(secs*this.sr);let guard=0;
+    while(this.pendingFrames<want&&!this.done){
+      for(let k=0;k<24&&this.pendingFrames<want&&!this.done;k++)this.step();
+      yield;
+      if(++guard>1e6)break;
+    }
+    // svuota (a fine traccia: non serve flush completo)
+    const total=this.pendingFrames;if(total<=0){return null;}
+    const take=this.done?total:Math.min(total,want);
+    const L=new Float32Array(take),R=new Float32Array(take);
+    let o=0;
+    while(o<take&&this.pending.length){
+      const b=this.pending[0],nf=b.length/2,need=take-o;
+      if(nf<=need){for(let k=0;k<nf;k++){L[o+k]=b[2*k];R[o+k]=b[2*k+1];}o+=nf;this.pending.shift();}
+      else{for(let k=0;k<need;k++){L[o+k]=b[2*k];R[o+k]=b[2*k+1];}
+        this.pending[0]=b.subarray(need*2);o+=need;}
+    }
+    this.pendingFrames-=take;
+    const Gs=this.G0+this.outFrames/this.sr;
+    // curva di volume
+    const vol=this.t.vol,sr=this.sr;
+    let ga=amp(dbAt(vol,this.tauAtG(Gs))),gb;
+    for(let j=0;j<take;j+=128){
+      const jn=Math.min(take,j+128);
+      gb=amp(dbAt(vol,this.tauAtG(Gs+jn/sr)));
+      const len=jn-j;
+      for(let k=0;k<len;k++){const g=ga+(gb-ga)*(k/len);L[j+k]*=g;R[j+k]*=g;}
+      ga=gb;
+    }
+    this.outFrames+=take;
+    if(this.done&&this.pendingFrames<=0)this.finished=true;
+    return {G0:Gs,L,R,n:take};
+  }
+}
+root.Engine={TrackRenderer,dbAt,amp};
+})(typeof self!=='undefined'?self:this);
+</script>
+<script>// app.js — interfaccia e player "Lezioni HEAT"
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const fmt=(s,dec)=>{const neg=s<0;s=Math.abs(s);const m=Math.floor(s/60),r=s-m*60;return (neg?'-':'')+m+':'+(dec?r.toFixed(1).padStart(4,'0'):String(Math.floor(r)).padStart(2,'0'));};
+const LOOK=40, SEG=8;
+let ctx=null,master=null,audioEl=null,mediaDest=null;
+const S={tl:null,tracks:[],files:new Map(),mmpName:'',labels:[],Lofs:0,Lend:0,playing:false,
+  Gbase:0,cbase:0,srcs:new Set(),R:new Map(),busy:false,viewSpan:240,viewCenter:null,pan:false,wake:null,ready:false,gen:0};
+// ---------------------------------------------------------------- caricamento
+function colorFor(txt){
+  const u=txt.toUpperCase();
+  if(/^TO /.test(u))return '#ff9f43';
+  if(/RECOVER|BREAK|RELEASE|SCARICO/.test(u))return '#4fc3f7';
+  if(/DROP|REPRISE|PUSH|ALLUNG|CONSOLE|CARICA/.test(u))return '#ff5c5c';
+  if(/FLAT|WALK|SOFT/.test(u))return '#7bd88f';
+  return '#d0d6e0';
+}
+const cleanLabel=t=>t.replace(/-+>+\s*$/,'').trim();
+// ---------------------------------------------------------------- libreria (IndexedDB)
+let _db=null;
+function openDB(){
+  if(_db)return _db;
+  _db=new Promise((res,rej)=>{
+    if(!window.indexedDB){rej(new Error('IndexedDB non disponibile'));return;}
+    const r=indexedDB.open('heat-lezioni',1);
+    r.onupgradeneeded=()=>{const d=r.result;['files','lessons','meta'].forEach(n=>d.createObjectStore(n));};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('errore db'));r.onblocked=()=>rej(new Error('db bloccato'));
+  });
+  return _db;
+}
+async function dbop(store,mode,fn){
+  const d=await openDB();
+  return new Promise((res,rej)=>{const tx=d.transaction(store,mode);const rq=fn(tx.objectStore(store));
+    tx.oncomplete=()=>res(rq&&'result' in rq?rq.result:undefined);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);});
+}
+const dbGet=(s,k)=>dbop(s,'readonly',o=>o.get(k));
+const dbPut=(s,k,v)=>dbop(s,'readwrite',o=>o.put(v,k));
+const dbDel=(s,k)=>dbop(s,'readwrite',o=>o.delete(k));
+const dbKeys=s=>dbop(s,'readonly',o=>o.getAllKeys());
+const dbAll=s=>dbop(s,'readonly',o=>o.getAll());
+let libOK=true;
+async function importFiles(list){
+  const st=$('libMsg');let nm=0,nf=0,skip=0;
+  const arr=Array.from(list);
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+  for(let i=0;i<arr.length;i++){
+    const f=arr[i],n=f.name.toLowerCase();st.textContent='Importazione '+(i+1)+' di '+arr.length+'…';
+    try{
+      if(n.endsWith('.mmp')){
+        const tr=MMP.parseMmp(await f.arrayBuffer());
+        await dbPut('lessons',n,{name:f.name.replace(/\.mmp$/i,''),blob:f,files:tr.map(t=>t.file),added:Date.now()});nm++;
+      }else if(/\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(n)){
+        const old=await dbGet('files',n);
+        if(old&&old.size===f.size){skip++;continue;}
+        await dbPut('files',n,{name:f.name,blob:f,size:f.size});await dbDel('meta',n);nf++;
+      }
+    }catch(e){console.error(e);st.textContent='Errore su '+f.name+': '+e.message;await new Promise(r=>setTimeout(r,1500));}
+  }
+  st.textContent='Importati '+nm+' lezioni e '+nf+' brani'+(skip?' ('+skip+' già presenti)':'')+'.';
+  await renderLibrary();
+}
+
+// ---------------------------------------------------------------- brani da cartella
+async function neededNames(){
+  const lessons=await dbAll('lessons'),have=new Set(await dbKeys('files')),need=new Set();
+  lessons.forEach(l=>l.files.forEach(f=>{const k=f.toLowerCase();if(!have.has(k))need.add(k);}));
+  return need;
+}
+async function storeIfNeeded(file,need){
+  const k=file.name.toLowerCase();if(!need.has(k))return false;
+  await dbPut('files',k,{name:file.name,blob:file,size:file.size});await dbDel('meta',k);need.delete(k);return true;
+}
+async function scanDir(dir,need,depth,cnt){
+  for await(const [name,h] of dir.entries()){
+    if(!need.size)return;
+    if(h.kind==='file'){
+      if(need.has(name.toLowerCase())){$('libMsg').textContent='Copio '+name+'…';
+        try{if(await storeIfNeeded(await h.getFile(),need))cnt.n++;}catch(e){console.error(e);}}
+    }else if(depth<5){await scanDir(h,need,depth+1,cnt);}
+  }
+}
+async function fromFolderHandle(h){
+  const need=await neededNames();
+  if(!need.size){$('libMsg').textContent='Nessun brano mancante: la libreria è completa.';return;}
+  const cnt={n:0},total=need.size;
+  await scanDir(h,need,0,cnt);
+  $('libMsg').textContent='Copiati '+cnt.n+' brani'+(need.size?'; non trovati in quella cartella: '+need.size+'.':'. Libreria completa.');
+  await renderLibrary();
+}
+async function pickFolder(){
+  if(window.showDirectoryPicker){
+    try{
+      const h=await window.showDirectoryPicker({mode:'read'});
+      try{await dbPut('meta','dirHandle',h);}catch(e){}
+      await fromFolderHandle(h);refreshFolderBtn();return;
+    }catch(e){if(e.name==='AbortError')return;console.warn(e);}
+  }
+  $('pickDir').click(); // alternativa: selettore di cartella / file multiplo
+}
+async function refreshFromSaved(){
+  let h=null;try{h=await dbGet('meta','dirHandle');}catch(e){}
+  if(!h){return pickFolder();}
+  try{
+    let p=await h.queryPermission({mode:'read'});
+    if(p!=='granted')p=await h.requestPermission({mode:'read'});
+    if(p!=='granted'){$('libMsg').textContent='Permesso negato per la cartella.';return;}
+    await fromFolderHandle(h);
+  }catch(e){console.warn(e);$('libMsg').textContent='Cartella non più accessibile: sceglila di nuovo.';return pickFolder();}
+}
+async function refreshFolderBtn(){
+  let h=null;try{h=await dbGet('meta','dirHandle');}catch(e){}
+  $('savedDirBtn').style.display=h?'block':'none';
+  if(h)$('savedDirBtn').textContent='Cerca brani mancanti in «'+h.name+'»';
+}
+async function renderLibrary(){
+  const box=$('libList');
+  try{
+    const lessons=(await dbAll('lessons')),fkeys=new Set(await dbKeys('files'));
+    lessons.sort((a,b)=>a.name.localeCompare(b.name,'it',{numeric:true}));
+    if(!lessons.length){box.innerHTML='<div class="empty">Nessuna lezione salvata. Tocca «Aggiungi» e scegli i file .mmp e i relativi mp3.</div>';}
+    else box.innerHTML=lessons.map(l=>{
+      const miss=l.files.filter(f=>!fkeys.has(f.toLowerCase())).length;
+      return `<div class="lesson" data-k="${esc(l.name.toLowerCase()+'.mmp')}"><div class="ln"><b>${esc(l.name)}</b><span class="${miss?'bad':'good'}">${l.files.length} brani${miss?' — mancano '+miss:''}</span></div><button class="del" data-del="${esc(l.name.toLowerCase()+'.mmp')}">✕</button></div>`;}).join('');
+    let used=0;try{const e=await navigator.storage.estimate();used=e.usage||0;}catch(x){}
+    $('libInfo').textContent=(await dbKeys('files')).length+' brani in libreria'+(used?' · '+(used/1048576).toFixed(0)+' MB':'');
+    libOK=true;
+  }catch(e){
+    libOK=false;
+    box.innerHTML='<div class="empty">La libreria non è disponibile aprendo il file da questo percorso ('+esc(e.message)+'). Usa «Apri una lezione senza salvarla».</div>';
+  }
+}
+async function loadFromPicker(fileList){ // lezione "al volo": .mmp + mp3
+  const arr=Array.from(fileList);let mmp=null;const map=new Map();
+  for(const f of arr){const n=f.name.toLowerCase();if(n.endsWith('.mmp'))mmp=f;else map.set(n,f);}
+  if(!mmp){$('loadMsg').textContent='Manca il file .mmp: selezionalo insieme ai suoi mp3.';return;}
+  await openLesson(mmp.name.replace(/\.mmp$/i,''),mmp,n=>map.get(n)||null,false);
+}
+async function loadFromLibrary(key){
+  const rec=await dbGet('lessons',key);if(!rec)return;
+  await openLesson(rec.name,rec.blob,async n=>{const r=await dbGet('files',n);return r?r.blob:null;},true);
+}
+async function openLesson(name,mmpBlob,getFile,useMeta){
+  showLoad(true);
+  const st=$('loadStatus');$('loadMsg').textContent='';
+  S.mmpName=name;
+  let tracks;
+  try{tracks=MMP.parseMmp(await mmpBlob.arrayBuffer());}catch(e){st.textContent='Errore: '+e.message;return;}
+  S.tracks=tracks;$('lessonTitle').textContent=name;
+  const missing=[];
+  for(const t of tracks){t.fileObj=await getFile(t.file.toLowerCase());if(!t.fileObj)missing.push(t.file);}
+  const tl=MMP.buildTimeline(tracks);S.tl=tl;
+  tl.tracks.forEach(t=>{t.fileObj=tracks[t.i].fileObj;});
+  st.innerHTML='<ol class="tl">'+tl.tracks.map(t=>`<li id="ld${t.i}" class="${t.fileObj?'':'miss'}">${esc(t.title)}<span> ${t.fileObj?'':'— MANCA'}</span></li>`).join('')+'</ol>';
+  if(missing.length){$('loadMsg').innerHTML='Mancano <b>'+missing.length+'</b> brani: aggiungili alla libreria e riprova.';$('backLib').style.display='block';return;}
+  $('loadMsg').textContent='Analisi dei brani…';
+  $('prog').style.width='0%';$('progWrap').style.display='block';
+  ensureCtx();
+  for(const t of tl.tracks){
+    const el=$('ld'+t.i);el.classList.add('cur');
+    const key=t.file.toLowerCase();let meta=useMeta?await dbGet('meta',key).catch(()=>null):null;
+    if(meta&&meta.size===t.fileObj.size){t.dur=meta.dur;t.peaks=meta.peaks;}
+    else{
+      const buf=await decode(t.fileObj);t.dur=buf.duration;t.peaks=peaksOf(buf);
+      if(useMeta)dbPut('meta',key,{size:t.fileObj.size,dur:t.dur,peaks:t.peaks}).catch(()=>{});
+    }
+    el.classList.remove('cur');el.classList.add('ok');
+    $('prog').style.width=((t.i+1)/tl.tracks.length*100)+'%';
+  }
+  finalize();
+  $('progWrap').style.display='none';
+  S.ready=true;
+  await enterPlayer();
+}
+function showLoad(on){
+  $('loader').style.display=on?'block':'none';
+  if(on){$('libView').style.display='none';$('openView').style.display='block';$('backLib').style.display='none';}
+}
+async function enterPlayer(){
+  $('loader').style.display='none';$('player').style.display='flex';
+  ensureCtx();await ctx.resume().catch(()=>{});
+  S.viewCenter=null;S.pan=false;lastLab=-2;lastTrk=-1;
+  await seek(S.Lofs,false);updateUI();
+}
+function showLibrary(){
+  refreshFolderBtn();
+  $('loader').style.display='block';$('libView').style.display='block';$('openView').style.display='none';
+  renderLibrary();
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function decode(file){const ab=await file.arrayBuffer();return await ctx.decodeAudioData(ab);}
+function peaksOf(buf){
+  const sr=buf.sampleRate,PPS=20,step=Math.floor(sr/PPS),n=Math.ceil(buf.length/step);
+  const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
+  const p=new Uint8Array(n);
+  for(let i=0;i<n;i++){let m=0;const a=i*step,b=Math.min(buf.length,a+step);for(let k=a;k<b;k+=8){const v=Math.max(Math.abs(L[k]),Math.abs(R[k]));if(v>m)m=v;}p[i]=Math.min(255,Math.round(m*255));}
+  return p;
+}
+function finalize(){
+  const tl=S.tl;
+  for(const t of tl.tracks){
+    const v=t.vol;
+    t.startTau=(v.length&&v[0].db<=-45)?v[0].t:0;
+    t.endTau=t.dur;
+    if(v.length&&v[v.length-1].db<=-49&&v[v.length-1].t<t.dur)t.endTau=v[v.length-1].t;
+    t.Gs=tl.Gof(t,t.startTau);t.Gf=tl.Gof(t,t.endTau);
+    // tabella inversa G->tau per il disegno
+    t.inv=[];const steps=Math.max(2,Math.ceil((t.Gf-t.Gs)/1));
+    for(let k=0;k<=steps;k++){const G=t.Gs+(t.Gf-t.Gs)*k/steps;t.inv.push([G,tl.tauOf(t,G)]);}
+  }
+  S.Lofs=tl.tracks[0].Gs;
+  S.Lend=Math.max(...tl.tracks.map(t=>t.Gf));
+  S.labels=[];
+  for(const t of tl.tracks)for(const c of t.cues){
+    if(c.t<t.startTau-0.5||c.t>t.endTau)continue;
+    const G=tl.Gof(t,c.t);S.labels.push({G,t:G-S.Lofs,text:cleanLabel(c.text),raw:c.text,track:t.i,col:colorFor(c.text)});
+  }
+  S.labels.sort((a,b)=>a.G-b.G);
+  // brani: ingresso
+  S.entries=tl.tracks.map(t=>({i:t.i,G:t===tl.tracks[0]?t.Gs:t.Ge,title:t.title}));
+  buildLists();
+}
+// ---------------------------------------------------------------- audio
+function ensureCtx(){
+  if(ctx)return;
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+  master=ctx.createGain();master.gain.value=0.85;
+  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-3;comp.knee.value=0;comp.ratio.value=20;comp.attack.value=0.003;comp.release.value=0.1;
+  master.connect(comp);
+  mediaDest=ctx.createMediaStreamDestination();comp.connect(mediaDest);
+  audioEl=$('out');audioEl.srcObject=mediaDest.stream;
+}
+const Gnow=()=>S.Gbase+(ctx.currentTime-S.cbase);
+function stopSources(){for(const s of S.srcs){try{s.onended=null;s.stop();}catch(e){}}S.srcs.clear();}
+async function seek(G,autoplay){
+  const my=++S.gen;
+  const was=autoplay===undefined?S.playing:autoplay;
+  showPrep(true,'Preparazione…');
+  try{await ctx.suspend();}catch(e){}
+  stopSources();S.R.clear();
+  G=Math.max(S.Lofs,Math.min(G,S.Lend-0.5));
+  S.Gbase=G;S.cbase=ctx.currentTime;S.playing=false;
+  // renderer per le tracce che coprono G
+  await fill(G,3,my);
+  if(my!==S.gen)return;
+  showPrep(false);
+  if(was)await play();else updateUI();
+}
+async function getRenderer(t,G){
+  let r=S.R.get(t.i);if(r)return r;
+  const buf=await decode(t.fileObj);
+  const tau=Math.max(t.startTau,t.Gs>G?t.startTau:S.tl.tauOf(t,G)-1.5);
+  r=new Engine.TrackRenderer(S.tl,t,buf,ctx.sampleRate,tau);S.R.set(t.i,r);return r;
+}
+function schedule(seg,ti){
+  if(window.__rec)window.__rec.push({G0:seg.G0,n:seg.n,ti,L:Array.from(seg.L)});
+  const when=S.cbase+(seg.G0-S.Gbase);
+  const ab=ctx.createBuffer(2,seg.n,ctx.sampleRate);ab.copyToChannel(seg.L,0);ab.copyToChannel(seg.R,1);
+  const src=ctx.createBufferSource();src.buffer=ab;src.connect(master);
+  const now=ctx.currentTime;let w=when,off=0;
+  if(w<now){off=now-w;w=now;}
+  if(off>=ab.duration){return;}
+  src.start(w,off);S.srcs.add(src);src.onended=()=>S.srcs.delete(src);
+}
+// riempie fino a G+ahead per tutte le tracce attive
+async function fill(G,ahead,my){
+  const tl=S.tl;
+  for(;;){
+    if(my!==undefined&&my!==S.gen)return;
+    let best=null,bestG=1e18;
+    for(const t of tl.tracks){
+      if(t.Gf<G||t.Gs>G+ahead)continue;
+      const r=S.R.get(t.i);
+      if(r&&(r.done&&r.pendingFrames<=0))continue;
+      if(r&&r.finished)continue;
+      const og=r?r.outEndG:t.Gs;
+      if(og>=G+ahead&&r)continue;
+      if(og<bestG){bestG=og;best=t;}
+    }
+    if(!best)return;
+    const r=await getRenderer(best,G);
+    if(my!==undefined&&my!==S.gen)return;
+    const gen=r.renderGen(SEG);let x;
+    while(!(x=gen.next()).done){await new Promise(r=>setTimeout(r,0));if(my!==undefined&&my!==S.gen)return;}
+    const seg=x.value;if(seg)schedule(seg,best.i);
+    if(r.done&&r.pendingFrames<=0)r.finished=true;
+    if(r.finished){r.L=r.R=null;r.src=null;}
+  }
+}
+async function pump(){
+  if(!S.playing||S.busy)return;
+  S.busy=true;const my=S.gen;
+  try{await fill(Gnow(),LOOK,my);}catch(e){console.error(e);}
+  S.busy=false;
+  // fine lezione
+  if(S.playing&&Gnow()>=S.Lend){pause();}
+}
+async function play(){
+  if(!S.ready)return;
+  ensureCtx();
+  try{await ctx.resume();await audioEl.play();}catch(e){console.warn(e);}
+  S.playing=true;
+  try{if('wakeLock' in navigator)S.wake=await navigator.wakeLock.request('screen');}catch(e){}
+  updateUI();pump();
+}
+async function pause(){
+  S.playing=false;try{await ctx.suspend();}catch(e){}
+  try{audioEl.pause();}catch(e){}
+  if(S.wake){try{S.wake.release();}catch(e){}S.wake=null;}
+  updateUI();
+}
+function showPrep(on,txt){$('prep').style.display=on?'flex':'none';if(txt)$('prepTxt').textContent=txt;}
+// ---------------------------------------------------------------- UI
+function buildLists(){
+  $('labList').innerHTML=S.labels.map((l,k)=>`<li data-k="${k}"><b style="color:${l.col}">${esc(l.text)}</b><span>${fmt(l.t)}</span></li>`).join('');
+  $('trkList').innerHTML=S.entries.map(e=>`<li data-k="${e.i}"><b>${e.i+1}. ${esc(e.title)}</b><span>${fmt(e.G-S.Lofs)}</span></li>`).join('');
+}
+function curTrackIdx(G){
+  let k=0;for(const e of S.entries){if(e.G<=G+0.01)k=e.i;}return k;
+}
+function curLabelIdx(G){let k=-1;for(let i=0;i<S.labels.length;i++){if(S.labels[i].G<=G+0.05)k=i;else break;}return k;}
+let lastLab=-2,lastTrk=-1;
+function updateUI(){
+  if(!S.ready)return;
+  const G=ctx&&S.tl?Gnow():S.Lofs;const L=G-S.Lofs,Ltot=S.Lend-S.Lofs;
+  $('tElapsed').textContent=fmt(Math.max(0,L));$('tRemain').textContent='-'+fmt(Math.max(0,Ltot-L));
+  const li=curLabelIdx(G);const cur=S.labels[li],nxt=S.labels[li+1];
+  $('curLab').textContent=cur?cleanLabel(cur.text):'—';$('curLab').style.color=cur?cur.col:'#fff';
+  $('nextLab').textContent=nxt?cleanLabel(nxt.text):'fine';
+  $('nextIn').textContent=nxt?'tra '+fmt(Math.max(0,nxt.G-G)):'';
+  $('nextLab').style.color=nxt?nxt.col:'#889';
+  const ti=curTrackIdx(G),t=S.tl.tracks[ti],nt=S.tl.tracks[ti+1];
+  $('trkName').textContent=t?(ti+1)+'. '+t.title:'';
+  $('trkNext').textContent=nt?'Poi: '+nt.title:'Ultimo brano';
+  $('bpm').textContent=Math.round(S.tl.bpmAt(G))+' BPM';
+  $('playBtn').textContent=S.playing?'⏸':'▶';
+  if(li!==lastLab){lastLab=li;highlight('labList',li);}
+  if(ti!==lastTrk){lastTrk=ti;highlight('trkList',ti);
+    if('mediaSession' in navigator&&t){navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Lezione HEAT',album:S.mmpName});}}
+  drawTimeline();drawMini();
+}
+function highlight(id,k){const ul=$(id);for(const li of ul.children)li.classList.remove('on');const el=ul.children[k];if(el){el.classList.add('on');if(ul.offsetParent)el.scrollIntoView({block:'nearest'});}}
+// ---- timeline
+const cv=$('tl'),cx=cv.getContext('2d'),mv=$('mini'),mx=mv.getContext('2d');
+function sizeCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);}return d;}
+function invTau(t,G){const a=t.inv;if(G<=a[0][0])return a[0][1]-(a[0][0]-G)*(t.bpmOf(a[0][1])/t.bo);
+  let lo=0,hi=a.length-1;if(G>=a[hi][0])return a[hi][1]+(G-a[hi][0])*(t.bpmOf(a[hi][1])/t.bo);
+  while(hi-lo>1){const m=(lo+hi)>>1;if(a[m][0]<=G)lo=m;else hi=m;}
+  const u=(G-a[lo][0])/(a[hi][0]-a[lo][0]);return a[lo][1]+(a[hi][1]-a[lo][1])*u;}
+function drawTimeline(){
+  if(!S.tl||document.getElementById('player').style.display==='none')return;
+  const d=sizeCanvas(cv),W=cv.width,H=cv.height;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,W,H);cx.scale(d,d);
+  const w=W/d,h=H/d;
+  const Gc=S.pan&&S.viewCenter!==null?S.viewCenter:Gnow();
+  const span=S.viewSpan,pps=w/span,x0=Gc-span/2;
+  const X=G=>(G-x0)*pps;
+  cx.fillStyle='#0f1218';cx.fillRect(0,0,w,h);
+  // griglia
+  cx.strokeStyle='#1d2330';cx.lineWidth=1;cx.fillStyle='#5d6b82';cx.font='10px sans-serif';
+  const gs=span>=300?60:(span>=120?30:10);
+  for(let g=Math.ceil((x0-S.Lofs)/gs)*gs;g<x0+span-S.Lofs;g+=gs){const x=X(g+S.Lofs);cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,h);cx.stroke();cx.fillText(fmt(g),x+2,h-3);}
+  const lanes=2,lh=(h-16)/lanes;
+  for(const t of S.tl.tracks){
+    if(t.Gf<x0||t.Gs>x0+span)continue;
+    const ly=(t.i%lanes)*lh+8,xs=X(t.Gs),xe=X(t.Gf);
+    const hue=(t.i*47)%360;
+    cx.fillStyle=`hsla(${hue},45%,22%,0.95)`;cx.fillRect(xs,ly,xe-xs,lh-6);
+    // forma d'onda
+    cx.save();cx.beginPath();cx.rect(Math.max(0,xs),ly,Math.min(w,xe)-Math.max(0,xs),lh-6);cx.clip();
+    cx.fillStyle=`hsl(${hue},60%,55%)`;const mid=ly+(lh-6)/2,amp=(lh-6)/2-2;
+    for(let x=Math.max(0,Math.floor(xs));x<Math.min(w,xe);x+=1){
+      const tau=invTau(t,x0+x/pps);const k=Math.round(tau*20);const p=t.peaks&&k>=0&&k<t.peaks.length?t.peaks[k]/255:0;
+      const a=Engine.amp(Engine.dbAt(t.vol,tau));const hh=Math.max(1,p*amp*Math.min(1,a>0?1:0.15));
+      cx.fillRect(x,mid-hh,1,hh*2);
+    }
+    // curva di volume
+    cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.5;cx.beginPath();let first=true;
+    for(let x=Math.max(0,Math.floor(xs));x<Math.min(w,xe);x+=2){
+      const tau=invTau(t,x0+x/pps);const db=Engine.dbAt(t.vol,tau);const y=ly+(lh-6)*(1-(Math.max(-50,Math.min(6,db))+50)/56);
+      if(first){cx.moveTo(x,y);first=false;}else cx.lineTo(x,y);}
+    cx.stroke();cx.restore();
+    // titolo e BPM
+    cx.fillStyle='#fff';cx.font='bold 11px sans-serif';
+    cx.save();cx.beginPath();cx.rect(Math.max(0,xs),ly,Math.max(0,Math.min(w,xe)-Math.max(0,xs)),14);cx.clip();
+    cx.fillText((t.i+1)+'. '+t.title,Math.max(2,xs+3),ly+11);cx.restore();
+  }
+  // etichette
+  cx.font='bold 11px sans-serif';
+  for(const l of S.labels){const x=X(l.G);if(x<-60||x>w+60)continue;
+    cx.strokeStyle=l.col;cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,h-14);cx.stroke();
+    const tw=cx.measureText(cleanLabel(l.text)).width+8,ty=((S.labels.indexOf(l))%3)*14+2;
+    cx.fillStyle=l.col;cx.fillRect(x,ty,tw,13);cx.fillStyle='#10131a';cx.fillText(cleanLabel(l.text),x+4,ty+10);}
+  // playhead
+  const px=X(Gnow());cx.strokeStyle='#ff3b3b';cx.lineWidth=2;cx.beginPath();cx.moveTo(px,0);cx.lineTo(px,h);cx.stroke();
+  if(S.pan){cx.strokeStyle='#fff';cx.setLineDash([4,4]);const cxp=w/2;cx.beginPath();cx.moveTo(cxp,0);cx.lineTo(cxp,h);cx.stroke();cx.setLineDash([]);}
+}
+function drawMini(){
+  if(!S.tl)return;
+  const d=sizeCanvas(mv),W=mv.width,H=mv.height;mx.setTransform(1,0,0,1,0,0);mx.clearRect(0,0,W,H);mx.scale(d,d);
+  const w=W/d,h=H/d,tot=S.Lend-S.Lofs;const X=G=>(G-S.Lofs)/tot*w;
+  mx.fillStyle='#0f1218';mx.fillRect(0,0,w,h);
+  for(const t of S.tl.tracks){const hue=(t.i*47)%360;mx.fillStyle=`hsl(${hue},50%,40%)`;const y=(t.i%2)*(h/2-1)+2;mx.fillRect(X(t.Gs),y,Math.max(1,X(t.Gf)-X(t.Gs)),h/2-4);}
+  for(const l of S.labels){mx.fillStyle=l.col;mx.fillRect(X(l.G),0,1.5,h);}
+  const m60=S.Lofs+3600;if(m60<S.Lend){mx.strokeStyle='#fff';mx.setLineDash([3,3]);mx.beginPath();mx.moveTo(X(m60),0);mx.lineTo(X(m60),h);mx.stroke();mx.setLineDash([]);}
+  const px=X(Gnow());mx.strokeStyle='#ff3b3b';mx.lineWidth=2;mx.beginPath();mx.moveTo(px,0);mx.lineTo(px,h);mx.stroke();
+  if(S.pan&&S.viewCenter!==null){const x=X(S.viewCenter);mx.strokeStyle='#fff';mx.lineWidth=1;mx.beginPath();mx.moveTo(x,0);mx.lineTo(x,h);mx.stroke();}
+}
+// ---- interazioni
+function setPan(G){S.pan=true;S.viewCenter=G;$('cancelPan').style.display='block';$('goHere').style.display='block';$('goHere').textContent='Salta qui ('+fmt(G-S.Lofs)+')';updateUI();}
+function endPan(){S.pan=false;S.viewCenter=null;$('cancelPan').style.display='none';$('goHere').style.display='none';updateUI();}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,c:S.pan?S.viewCenter:Gnow(),moved:false};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>4)drag.moved=true;if(!drag.moved)return;
+  const w=cv.getBoundingClientRect().width;setPan(Math.max(S.Lofs,Math.min(S.Lend,drag.c-dx/w*S.viewSpan)));});
+cv.addEventListener('pointerup',()=>{drag=null;});
+mv.addEventListener('pointerdown',e=>{const r=mv.getBoundingClientRect();const f=(e.clientX-r.left)/r.width;setPan(S.Lofs+f*(S.Lend-S.Lofs));});
+$('goHere').onclick=()=>{const G=S.viewCenter;endPan();seek(G);};
+$('cancelPan').onclick=endPan;
+$('zoomIn').onclick=()=>{S.viewSpan=Math.max(40,S.viewSpan/1.6);updateUI();};
+$('zoomOut').onclick=()=>{S.viewSpan=Math.min(1200,S.viewSpan*1.6);updateUI();};
+$('playBtn').onclick=()=>{S.playing?pause():play();};
+function labelJump(dir){
+  const G=Gnow();let li=curLabelIdx(G);
+  if(dir<0){ // etichetta precedente: se siamo oltre 3 s dalla corrente, torna a quella
+    const cur=S.labels[li];if(cur&&G-cur.G>3)seek(cur.G);else if(li>0)seek(S.labels[li-1].G);else seek(S.Lofs);
+  }else{const n=S.labels[li+1];if(n)seek(n.G);}
+}
+$('prevBtn').onclick=()=>labelJump(-1);$('nextBtn').onclick=()=>labelJump(1);
+$('back15').onclick=()=>seek(Gnow()-15);$('fwd15').onclick=()=>seek(Gnow()+15);
+let pendingJump=null;
+function askJump(G,txt){pendingJump=G;$('sheetTxt').textContent=txt;$('sheet').style.display='flex';}
+$('sheetYes').onclick=()=>{$('sheet').style.display='none';if(pendingJump!==null)seek(pendingJump);pendingJump=null;};
+$('sheetNo').onclick=()=>{$('sheet').style.display='none';pendingJump=null;};
+$('labList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const l=S.labels[+li.dataset.k];askJump(l.G-0.0,'Saltare a «'+cleanLabel(l.text)+'» ('+fmt(l.t)+')?');};
+$('trkList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const en=S.entries[+li.dataset.k];askJump(en.G,'Saltare al brano «'+en.title+'» ('+fmt(en.G-S.Lofs)+')?');};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  $('labList').style.display=b.dataset.t==='lab'?'block':'none';$('trkList').style.display=b.dataset.t==='trk'?'block':'none';
+  const ul=$(b.dataset.t==='lab'?'labList':'trkList');const on=ul.querySelector('.on');if(on)on.scrollIntoView({block:'center'});});
+$('pick').onchange=async e=>{await importFiles(e.target.files);e.target.value='';};
+$('pickOnce').onchange=e=>{loadFromPicker(e.target.files);e.target.value='';};
+$('libList').onclick=async e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){const k=del.dataset.del;if(confirm('Eliminare la lezione dalla libreria? (i brani restano)')){await dbDel('lessons',k);renderLibrary();}return;}
+  const l=e.target.closest('.lesson');if(l)loadFromLibrary(l.dataset.k);
+};
+$('cleanBtn').onclick=async()=>{
+  const lessons=await dbAll('lessons');const used=new Set();lessons.forEach(l=>l.files.forEach(f=>used.add(f.toLowerCase())));
+  const keys=await dbKeys('files');const unused=keys.filter(k=>!used.has(k));
+  if(!unused.length){alert('Nessun brano inutilizzato.');return;}
+  if(confirm('Eliminare '+unused.length+' brani non usati da nessuna lezione?')){for(const k of unused){await dbDel('files',k);await dbDel('meta',k);}renderLibrary();}
+};
+$('backLib').onclick=showLibrary;
+$('dirBtn').onclick=pickFolder;$('savedDirBtn').onclick=refreshFromSaved;
+$('pickDir').onchange=async e=>{const need=await neededNames();let n=0;const arr=Array.from(e.target.files);
+  for(let i=0;i<arr.length&&need.size;i++){$('libMsg').textContent='Controllo '+(i+1)+' di '+arr.length+'…';if(await storeIfNeeded(arr[i],need))n++;}
+  $('libMsg').textContent='Copiati '+n+' brani'+(need.size?'; mancano ancora '+need.size+'.':'. Libreria completa.');e.target.value='';renderLibrary();};
+$('backBtn').onclick=async()=>{await pause();stopSources();S.gen++;$('player').style.display='none';showLibrary();};
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>pause());
+  navigator.mediaSession.setActionHandler('nexttrack',()=>labelJump(1));navigator.mediaSession.setActionHandler('previoustrack',()=>labelJump(-1));
+}
+setInterval(()=>{if(S.ready&&ctx){updateUI();}},100);
+setInterval(pump,400);
+document.addEventListener('visibilitychange',()=>{if(S.playing&&S.wake===null&&document.visibilityState==='visible'&&'wakeLock' in navigator)navigator.wakeLock.request('screen').then(w=>S.wake=w).catch(()=>{});});
+showLibrary();window.__S=S;window.__open=loadFromLibrary;window.__import=importFiles;window.__seek=seek;window.__play=play;window.__dbg={ctx:()=>ctx,decode:(f)=>decode(f),getRenderer};
+})();
+</script>
+<script>if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
+</body></html>
