@@ -64,7 +64,7 @@ canvas{display:block;width:100%;border-radius:10px;touch-action:pan-y}
   <div id="trk"><div id="trkName"></div><div id="trkNext"></div></div>
   <div id="tlWrap"><canvas id="tl"></canvas><button id="goHere">Salta qui</button><button id="cancelPan">✕</button></div>
   <canvas id="mini"></canvas>
-  <div class="row" style="gap:6px"><button id="zoomOut" style="padding:6px 12px">−</button><span style="color:#8f9bb0;font-size:12px">tocca la barra per scegliere un punto · trascina la timeline</span><button id="zoomIn" style="padding:6px 12px">+</button></div>
+  <div class="row" style="gap:6px"><button id="zoomOut" style="padding:6px 12px">−</button><input id="zoomRange" type="range" min="0" max="1000" step="1" style="flex:1;min-width:0"><span id="zoomTxt" style="color:#8f9bb0;font-size:12px;min-width:46px;text-align:center"></span><button id="zoomIn" style="padding:6px 12px">+</button></div>
   <div id="controls"><button id="prevBtn">⏮</button><button id="back15">−15</button><button id="playBtn">▶</button><button id="fwd15">+15</button><button id="nextBtn">⏭</button></div>
   <div class="tabs"><button class="tab on" data-t="lab">Etichette</button><button class="tab" data-t="trk">Brani</button></div>
   <ul id="labList" class="list"></ul><ul id="trkList" class="list"></ul>
@@ -1528,8 +1528,23 @@ cv.addEventListener('pointerup',()=>{drag=null;});
 mv.addEventListener('pointerdown',e=>{const r=mv.getBoundingClientRect();const f=(e.clientX-r.left)/r.width;setPan(S.Lofs+f*(S.Lend-S.Lofs));});
 $('goHere').onclick=()=>{const G=S.viewCenter;endPan();seek(G);};
 $('cancelPan').onclick=endPan;
-$('zoomIn').onclick=()=>{S.viewSpan=Math.max(40,S.viewSpan/1.6);updateUI();};
-$('zoomOut').onclick=()=>{S.viewSpan=Math.min(1200,S.viewSpan*1.6);updateUI();};
+const ZMIN=15,ZMAX=1800;
+function setSpan(v){S.viewSpan=Math.max(ZMIN,Math.min(ZMAX,v));try{localStorage.setItem('heatSpan',S.viewSpan);}catch(e){}syncZoom();updateUI();}
+function syncZoom(){const f=Math.log(S.viewSpan/ZMIN)/Math.log(ZMAX/ZMIN);$('zoomRange').value=Math.round(f*1000);
+  const s=S.viewSpan;$('zoomTxt').textContent=s>=120?Math.round(s/60*10)/10+' min':Math.round(s)+' s';}
+$('zoomIn').onclick=()=>setSpan(S.viewSpan/1.4);
+$('zoomOut').onclick=()=>setSpan(S.viewSpan*1.4);
+$('zoomRange').oninput=e=>setSpan(ZMIN*Math.pow(ZMAX/ZMIN,e.target.value/1000));
+try{const v=+localStorage.getItem('heatSpan');if(v>=ZMIN&&v<=ZMAX)S.viewSpan=v;}catch(e){}
+syncZoom();
+// pizzico con due dita sulla timeline
+const ptrs=new Map();let pinch=null;
+cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,e.clientX);if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.abs(a-b)||1,span:S.viewSpan};drag=null;}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,e.clientX);
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];setSpan(pinch.span*pinch.d/(Math.abs(a-b)||1));}});
+const endP=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;};
+cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);
+cv.addEventListener('wheel',e=>{e.preventDefault();setSpan(S.viewSpan*(e.deltaY>0?1.15:1/1.15));},{passive:false});
 $('playBtn').onclick=()=>{S.playing?pause():play();};
 function labelJump(dir){
   const G=Gnow();let li=curLabelIdx(G);
