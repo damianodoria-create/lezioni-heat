@@ -1520,7 +1520,8 @@ function updateUI(){
     if('mediaSession' in navigator&&t){navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Lezione HEAT',album:S.mmpName});}}
   drawTimeline();drawMini();
 }
-function highlight(id,k){const ul=$(id);for(const li of ul.children)li.classList.remove('on');const el=ul.children[k];if(el){el.classList.add('on');if(ul.offsetParent)el.scrollIntoView({block:'nearest'});}}
+function centerOn(ul,el,smooth){const r=el.getBoundingClientRect(),u=ul.getBoundingClientRect();ul.scrollTo({top:Math.max(0,ul.scrollTop+(r.top-u.top)-(ul.clientHeight-el.clientHeight)/2),behavior:smooth?'smooth':'auto'});}
+function highlight(id,k){const ul=$(id);for(const li of ul.children)li.classList.remove('on');const el=ul.children[k];if(el){el.classList.add('on');if(ul.offsetParent)centerOn(ul,el,true);}}
 // ---- timeline
 const cv=$('tl'),cx=cv.getContext('2d'),mv=$('mini'),mx=mv.getContext('2d');
 function sizeCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);}return d;}
@@ -1548,7 +1549,7 @@ function drawTimeline(){
     cx.fillStyle=`hsla(${hue},45%,22%,0.95)`;cx.fillRect(xs,ly,xe-xs,lh-6);
     // forma d'onda
     cx.save();cx.beginPath();cx.rect(Math.max(0,xs),ly,Math.min(w,xe)-Math.max(0,xs),lh-6);cx.clip();
-    const mid=ly+(lh-6)/2,amp=(lh-6)/2-2,pk=t.peaks,nb=pk?pk.length>>1:0;
+    const base=ly+lh-7,amp=(lh-6)-18,pk=t.peaks,nb=pk?pk.length>>1:0;
     for(let x=Math.max(0,Math.floor(xs));x<Math.min(w,xe);x+=1){
       const ta=invTau(t,x0+(x-0.5)/pps),tb=invTau(t,x0+(x+0.5)/pps);
       let k0=Math.floor(Math.min(ta,tb)*PPS),k1=Math.floor(Math.max(ta,tb)*PPS);if(k1<k0)k1=k0;
@@ -1556,8 +1557,8 @@ function drawTimeline(){
       let mp=0,mr=0;for(let k=k0;k<=k1;k++){if(pk[2*k]>mp)mp=pk[2*k];if(pk[2*k+1]>mr)mr=pk[2*k+1];}
       const a=Engine.amp(Engine.dbAt(t.vol,(ta+tb)/2));const g=Math.min(1,a>0?1:0.15);
       const hp=Math.max(1,(mp/255)*amp*g),hr=Math.max(1,Math.min(1,mr/255)*amp*g);
-      cx.fillStyle=`hsl(${hue},45%,38%)`;cx.fillRect(x,mid-hp,1,hp*2);
-      cx.fillStyle=`hsl(${hue},70%,68%)`;cx.fillRect(x,mid-hr,1,hr*2);
+      cx.fillStyle=`hsl(${hue},45%,38%)`;cx.fillRect(x,base-hp,1,hp);
+      cx.fillStyle=`hsl(${hue},70%,68%)`;cx.fillRect(x,base-hr,1,hr);
     }
     // curva di volume
     cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=1.5;cx.beginPath();let first=true;
@@ -1586,7 +1587,6 @@ function drawMini(){
   const w=W/d,h=H/d,tot=S.Lend-S.Lofs;const X=G=>(G-S.Lofs)/tot*w;
   mx.fillStyle='#0f1218';mx.fillRect(0,0,w,h);
   for(const t of S.tl.tracks){const hue=(t.i*47)%360;mx.fillStyle=`hsl(${hue},50%,40%)`;const y=(t.i%2)*(h/2-1)+2;mx.fillRect(X(t.Gs),y,Math.max(1,X(t.Gf)-X(t.Gs)),h/2-4);}
-  for(const l of S.labels){mx.fillStyle=l.col;mx.fillRect(X(l.G),0,1.5,h);}
   const m60=S.Lofs+3600;if(m60<S.Lend){mx.strokeStyle='#fff';mx.setLineDash([3,3]);mx.beginPath();mx.moveTo(X(m60),0);mx.lineTo(X(m60),h);mx.stroke();mx.setLineDash([]);}
   const px=X(Gnow());mx.strokeStyle='#ff3b3b';mx.lineWidth=2;mx.beginPath();mx.moveTo(px,0);mx.lineTo(px,h);mx.stroke();
   if(S.pan&&S.viewCenter!==null){const x=X(S.viewCenter);mx.strokeStyle='#fff';mx.lineWidth=1;mx.beginPath();mx.moveTo(x,0);mx.lineTo(x,h);mx.stroke();}
@@ -1636,7 +1636,7 @@ $('labList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const l=S
 $('trkList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const en=S.entries[+li.dataset.k];askJump(en.G,'Saltare al brano «'+en.title+'» ('+fmt(en.G-S.Lofs)+')?');};
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   $('labList').style.display=b.dataset.t==='lab'?'block':'none';$('trkList').style.display=b.dataset.t==='trk'?'block':'none';
-  const ul=$(b.dataset.t==='lab'?'labList':'trkList');const on=ul.querySelector('.on');if(on)on.scrollIntoView({block:'center'});});
+  const ul=$(b.dataset.t==='lab'?'labList':'trkList');const on=ul.querySelector('.on');if(on)centerOn(ul,on,false);});
 $('pick').onchange=async e=>{await importFiles(e.target.files);e.target.value='';};
 $('pickOnce').onchange=e=>{loadFromPicker(e.target.files);e.target.value='';};
 $('libList').onclick=async e=>{
