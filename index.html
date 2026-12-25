@@ -65,7 +65,7 @@ canvas{display:block;width:100%;border-radius:10px;touch-action:pan-y}
   <div id="openView"><div id="loadStatus"></div><div id="progWrap"><div id="prog"></div></div><div id="loadMsg" style="margin:6px 0 0;color:#cfd6e4"></div><button id="backLib" class="big" style="display:none">‹ Libreria</button></div>
 </div>
 <div id="player">
-  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><div id="bpm"></div></div>
+  <div class="row"><button id="backBtn" style="padding:6px 10px">‹</button><div id="lessonTitle"></div><div style="display:flex;align-items:center;gap:4px"><button id="bpmDn" style="padding:4px 10px">−</button><div id="bpm"></div><button id="bpmUp" style="padding:4px 10px">+</button></div></div>
   <div class="row"><div class="time" id="tElapsed">0:00</div><div class="time"><small id="tRemain">-0:00</small></div></div>
   <div id="labCard"><div id="labRow"><div class="lc"><small>ORA</small><div id="curLab">—</div></div><div class="lc"><small>POI</small><div id="nextLab"></div></div></div><div id="nextIn"></div></div>
   <div id="trk"><div id="trkName"></div><div id="trkNext"></div></div>
@@ -968,7 +968,7 @@ function parseMmp(buf){
 // un tempo suo, mentre il brano uscente prosegue al proprio tempo senza cambiare.
 // Due nodi di tempo nello stesso istante = rampa che parte lì, dal primo al secondo valore, lunga N battute
 // (N = numero del Beatmix della transizione, 16 se non indicato).
-function buildTimeline(tracks){
+function buildTimeline(tracks,man){
   const T=tracks.map((t,i)=>{
     const ly=t.ly,find=f=>ly.find(m=>m.f===f);
     const entry=(find(1)||{t:0}).t,mixm=find(2);
@@ -1002,7 +1002,16 @@ function buildTimeline(tracks){
     // integrale proprio (prima del taglio) per ricavare tau(G) durante la costruzione
     const tauAtCurve=G=>t.entry+(G>=t.Ge?cInt(t.Ge,G):-cInt(G,t.Ge))/t.bo;
     let lastTau=t.entry,lastNodeT=null;
-    for(const n of nodes){
+    // regolazioni manuali dei BPM (dal tempo tau in poi, fino all'indicazione del brano successivo)
+    const chs=(man||[]).filter(c=>c.i===i).sort((a,b)=>a.tau-b.tau);let ci=0,manV=null,vo0=null;
+    const applyChange=c=>{
+      const L=curve[curve.length-1];if(vo0===null)vo0=L.v;
+      const dtau=c.tau-tauAtCurve(L.G);
+      if(dtau>1e-6)curve.push({G:L.G+dtau*t.bo/L.v,v:L.v});
+      const P=curve[curve.length-1];curve.push({G:P.G+0.001,v:c.v});manV=c.v;};
+    for(let n of nodes){
+      while(ci<chs.length&&chs[ci].tau<=n.t)applyChange(chs[ci++]);
+      if(manV!==null&&Math.abs(n.v-vo0)<0.01)n={t:n.t,v:manV,k:n.k};
       const L=curve[curve.length-1];
       if(lastNodeT!==null&&Math.abs(n.t-lastNodeT)<1e-6){ // coppia nello stesso istante: rampa di N battute
         const avg=(L.v+n.v)/2,R=t.bars*240/avg;
@@ -1014,6 +1023,7 @@ function buildTimeline(tracks){
       }
       lastNodeT=n.t;
     }
+    while(ci<chs.length)applyChange(chs[ci++]);
     curve.sort((a,b)=>a.G-b.G);
     t.mixTau=t.mix!==null?t.mix:(nodes.length?nodes[nodes.length-1].t:null);
     // G del punto di mix
@@ -1288,7 +1298,7 @@ async function loadFromLibrary(key){
 async function openLesson(name,mmpBlob,getFile,useMeta){
   showLoad(true);
   const st=$('loadStatus');$('loadMsg').textContent='';
-  S.mmpName=name;
+  S.mmpName=name;S.man=[];
   let tracks;
   try{tracks=MMP.parseMmp(await mmpBlob.arrayBuffer());}catch(e){st.textContent='Errore: '+e.message;return;}
   S.tracks=tracks;$('lessonTitle').textContent=name;
@@ -1515,7 +1525,8 @@ function updateUI(){
   const ti=curTrackIdx(G),t=S.tl.tracks[ti],nt=S.tl.tracks[ti+1];
   $('trkName').textContent=t?(ti+1)+'. '+t.title:'';
   $('trkNext').textContent=nt?'Poi: '+nt.title:'Ultimo brano';
-  $('bpm').textContent=Math.round(S.tl.bpmAt(G))+' BPM';
+  {const ms=(S.man||[]).filter(m=>m.i===ti);const dl=ms.length?Math.round(ms[ms.length-1].v-ms[0].base):0;
+   $('bpm').textContent=Math.round(S.tl.bpmAt(G+0.05))+' BPM'+(dl?' ('+(dl>0?'+':'')+dl+')':'');}
   $('playBtn').textContent=S.playing?'⏸':'▶';
   if(li!==lastLab){lastLab=li;highlight('labList',li);}
   if(ti!==lastTrk){lastTrk=ti;highlight('trkList',ti);
@@ -1745,6 +1756,34 @@ $('pickOne').onchange=async e=>{
   if(S.reopen[3]){try{await dbPut('files',key,{name:pickTrack.file,blob:f,size:f.size});await dbDel('meta',key);}catch(x){console.error(x);}}
   pickTrack=null;await openLesson(...S.reopen);
 };
+
+// ---- regolazione manuale dei BPM del brano in corso
+let bpmBusy=false,bpmPend=0;
+async function bpmAdjust(d){
+  if(!S.ready||!S.tl)return;
+  if(bpmBusy){bpmPend+=d;return;}
+  const G=Gnow(),ti=curTrackIdx(G),t=S.tl.tracks[ti];if(!t)return;
+  const tau=t.tauAt(G),prev=(S.man||[]).filter(m=>m.i===ti);
+  if(!prev.some(m=>Math.abs(m.tau-tau)<0.8)&&Math.abs(t.bpmG(G-0.4)-t.bpmG(G+0.4))>0.02){$('bpm').textContent='transizione in corso';return;}
+  const cur=prev.length?prev[prev.length-1].v:t.bpmG(G+0.05),was=S.playing;
+  const v=Math.round((cur+d)*100)/100;if(v<40||v>220)return;
+  S.man.push({i:ti,tau,v,base:prev.length?prev[0].base:cur});
+  bpmBusy=true;
+  try{
+    const old=S.tl,tl=MMP.buildTimeline(S.tracks,S.man);
+    tl.tracks.forEach((x,k)=>{const o=old.tracks[k];x.fileObj=o.fileObj;x.dur=o.dur;x.peaks=o.peaks;});
+    S.tl=tl;finalize();lastLab=-2;lastTrk=-1;
+    await seek(G,was);
+  }catch(e){console.error(e);}
+  bpmBusy=false;
+  if(bpmPend){const x=bpmPend;bpmPend=0;await bpmAdjust(x);}
+}
+$('bpmDn').onclick=()=>bpmAdjust(-1);$('bpmUp').onclick=()=>bpmAdjust(1);
+// barra spaziatrice = avvia/ferma
+function spaceOK(e){const el=e.target,tg=(el&&el.tagName||'').toLowerCase();
+  return e.code==='Space'&&$('player').style.display==='flex'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&tg!=='input'&&tg!=='textarea'&&tg!=='select'&&!(el&&el.isContentEditable);}
+document.addEventListener('keydown',e=>{if(!spaceOK(e))return;e.preventDefault();if(e.repeat)return;if(S.ready)$('playBtn').click();});
+document.addEventListener('keyup',e=>{if(spaceOK(e))e.preventDefault();});
 
 showLibrary();window.__S=S;window.__open=loadFromLibrary;window.__import=importFiles;window.__seek=seek;window.__play=play;window.__dbg={ctx:()=>ctx,decode:(f)=>decode(f),trackBuf,getRenderer};
 })();
